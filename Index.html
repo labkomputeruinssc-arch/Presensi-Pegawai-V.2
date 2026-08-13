@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-    <title>Presensi Pro v1</title>
+    <title>Presensi SDN</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -52,15 +52,6 @@
             to {
                 opacity: 1;
             }
-        }
-
-        .camera-overlay {
-            position: fixed;
-            inset: 0;
-            background: black;
-            z-index: 500;
-            display: none;
-            flex-direction: column;
         }
 
         #admin-map,
@@ -116,7 +107,7 @@
                     class="w-20 h-20 bg-indigo-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl text-white text-3xl">
                     <i class="fas fa-fingerprint"></i>
                 </div>
-                <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">Presensi Pro</h1>
+                <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">Presensi SDN Impress</h1>
                 <p class="text-gray-500 mt-2">Masuk untuk memulai pekerjaan</p>
             </div>
             <div class="space-y-4">
@@ -137,8 +128,6 @@
         </div>
     </div>
 
-    <!-- Input Kamera (Kompatibilitas WebView Kodular/Android) -->
-    <input type="file" id="cameraInput" accept="image/*" capture class="hidden">
     <canvas id="canvas" class="hidden"></canvas>
 
     <!-- App Main Container -->
@@ -225,20 +214,7 @@
                 </div>
                 <div id="admin-map"></div>
 
-                <!-- Update 3 Multi Koordinat -->
                 <div class="space-y-4">
-                    <div class="flex gap-2">
-                        <select id="adm-office-idx" onchange="changeActiveOffice()"
-                            class="flex-1 bg-white/10 p-2 rounded-xl text-xs outline-none text-white font-bold">
-                        </select>
-                        <button onclick="addOfficePoint()"
-                            class="bg-emerald-600 px-3 py-2 rounded-xl font-bold text-xs shadow-lg active:scale-95 transition-all"><i
-                                class="fas fa-plus"></i></button>
-                        <button onclick="removeOfficePoint()"
-                            class="bg-red-600 px-3 py-2 rounded-xl font-bold text-xs shadow-lg active:scale-95 transition-all"><i
-                                class="fas fa-trash"></i></button>
-                    </div>
-
                     <div class="grid grid-cols-2 gap-2">
                         <div class="bg-white/10 p-3 rounded-2xl">
                             <p class="text-[8px] text-gray-400 uppercase font-bold mb-1">Latitude</p>
@@ -252,14 +228,103 @@
                         </div>
                     </div>
                     <div class="flex gap-2 items-center bg-white/10 p-2 rounded-2xl">
+                        <input type="text" id="adm-name" placeholder="Nama Titik"
+                            class="flex-1 bg-transparent p-2 rounded-xl text-xs outline-none text-white font-bold">
                         <input type="number" id="adm-rad" oninput="updateMapCircle()" placeholder="Radius (Meter)"
                             class="flex-1 bg-transparent p-2 rounded-xl text-xs outline-none text-white font-bold">
+                        <button onclick="addOfficePoint()"
+                            class="bg-white/10 px-4 py-3 rounded-xl font-bold text-[10px] shadow-lg active:scale-95 transition-all">TAMBAH</button>
                         <button onclick="saveGPS()"
-                            class="bg-indigo-600 px-6 py-3 rounded-xl font-bold text-xs shadow-lg active:scale-95 transition-all">SIMPAN
-                            SEMUA</button>
+                            class="bg-indigo-600 px-6 py-3 rounded-xl font-bold text-xs shadow-lg active:scale-95 transition-all">SIMPAN</button>
                     </div>
-                    <p class="text-[9px] text-gray-400 text-center italic">*Geser pin / klik peta untuk ubah lokasi
-                        titik terpilih</p>
+                    <div id="officePointList" class="space-y-2"></div>
+                    <p class="text-[9px] text-gray-400 text-center italic">*Geser pin biru atau klik peta untuk ubah
+                        lokasi</p>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-[2.5rem] border border-gray-100 shadow-sm space-y-4">
+                <div class="px-2">
+                    <p class="text-[10px] font-black text-amber-500 uppercase tracking-widest">Sub Menu Kop Surat</p>
+                    <h4 class="text-lg font-black text-gray-900 mt-1">Identitas Kop Surat</h4>
+                    <p class="text-xs text-gray-500 mt-1">Data ini disiapkan untuk kebutuhan export absensi bulanan di menu log.</p>
+                </div>
+
+                <div class="grid grid-cols-1 gap-3">
+                    <input type="text" id="kopNamaInstansi" placeholder="Nama Instansi"
+                        class="w-full p-4 bg-gray-50 rounded-2xl outline-none ring-1 ring-gray-100 font-bold text-gray-700">
+                    <input type="text" id="kopNamaUnit" placeholder="Nama Unit / Sekolah"
+                        class="w-full p-4 bg-gray-50 rounded-2xl outline-none ring-1 ring-gray-100 font-bold text-gray-700">
+                    <textarea id="kopAlamat" placeholder="Alamat Lengkap" rows="3"
+                        class="w-full p-4 bg-gray-50 rounded-2xl outline-none ring-1 ring-gray-100 text-sm text-gray-700"></textarea>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <input type="text" id="kopKota" placeholder="Kota / Kabupaten"
+                            class="w-full p-4 bg-gray-50 rounded-2xl outline-none ring-1 ring-gray-100 font-bold text-gray-700">
+                        <input type="text" id="kopKontak" placeholder="Kontak / Telepon / Email"
+                            class="w-full p-4 bg-gray-50 rounded-2xl outline-none ring-1 ring-gray-100 font-bold text-gray-700">
+                    </div>
+                    <input type="text" id="kopLogoUrl" placeholder="URL Logo (opsional)"
+                        class="w-full p-4 bg-gray-50 rounded-2xl outline-none ring-1 ring-gray-100 font-bold text-gray-700">
+                </div>
+
+                <div class="flex justify-end">
+                    <button onclick="saveLetterheadSettings()"
+                        class="bg-amber-500 text-white px-6 py-3 rounded-2xl text-xs font-black shadow-lg shadow-amber-200 active:scale-95 transition-all">SIMPAN KOP SURAT</button>
+                </div>
+            </div>
+
+            <div class="bg-white p-6 rounded-[2.5rem] border border-gray-100 shadow-sm space-y-4">
+                <div class="px-2">
+                    <p class="text-[10px] font-black text-emerald-500 uppercase tracking-widest">Sub Menu Jam Kerja</p>
+                    <h4 class="text-lg font-black text-gray-900 mt-1">Manajemen Jam Kerja & Shift</h4>
+                    <p class="text-xs text-gray-500 mt-1">Atur jam kerja utama dan daftar shift pegawai.</p>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="bg-gray-50 rounded-2xl p-3">
+                        <p class="text-[9px] text-gray-400 uppercase font-bold mb-1">Jam Masuk Utama</p>
+                        <input type="time" id="workStart" class="w-full bg-transparent text-sm font-bold outline-none text-gray-800">
+                    </div>
+                    <div class="bg-gray-50 rounded-2xl p-3">
+                        <p class="text-[9px] text-gray-400 uppercase font-bold mb-1">Jam Pulang Utama</p>
+                        <input type="time" id="workEnd" class="w-full bg-transparent text-sm font-bold outline-none text-gray-800">
+                    </div>
+                    <div class="bg-gray-50 rounded-2xl p-3">
+                        <p class="text-[9px] text-gray-400 uppercase font-bold mb-1">Toleransi Keterlambatan (menit)</p>
+                        <input type="number" id="workTolerance" min="0" placeholder="0" class="w-full bg-transparent text-sm font-bold outline-none text-gray-800">
+                    </div>
+                    <div class="bg-gray-50 rounded-2xl p-3">
+                        <p class="text-[9px] text-gray-400 uppercase font-bold mb-1">Istirahat</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <input type="time" id="breakStart" class="w-full bg-white rounded-xl px-2 py-2 text-xs font-bold outline-none">
+                            <input type="time" id="breakEnd" class="w-full bg-white rounded-xl px-2 py-2 text-xs font-bold outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between px-2">
+                    <h5 class="text-sm font-black text-gray-800">Daftar Shift</h5>
+                    <button onclick="addShiftRow()" class="bg-emerald-50 text-emerald-600 px-3 py-2 rounded-xl text-[10px] font-black">+ Tambah Shift</button>
+                </div>
+
+                <div id="shiftList" class="space-y-2"></div>
+
+                <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
+                    <label class="flex items-center justify-between gap-3 cursor-pointer">
+                        <div>
+                            <p class="text-[10px] font-black text-slate-700 uppercase tracking-wider">Mode QR Presensi</p>
+                            <p class="text-[10px] text-slate-500">Jika aktif, pegawai bisa absen melalui scan QR dari admin.</p>
+                        </div>
+                        <input type="checkbox" id="qrAttendanceEnabled" class="w-5 h-5 accent-emerald-500">
+                    </label>
+                    <button onclick="openAdminQrModal()" class="w-full bg-slate-900 text-white py-3 rounded-xl text-[10px] font-black uppercase tracking-wider">
+                        <i class="fas fa-qrcode mr-1"></i> Tampilkan QR Absensi (Admin)
+                    </button>
+                </div>
+
+                <div class="flex justify-end">
+                    <button onclick="saveWorkShiftSettings()"
+                        class="bg-emerald-500 text-white px-6 py-3 rounded-2xl text-xs font-black shadow-lg shadow-emerald-200 active:scale-95 transition-all">SIMPAN JAM KERJA</button>
                 </div>
             </div>
         </main>
@@ -289,13 +354,14 @@
                                 <th class="py-3 px-3 text-left font-bold">Nama</th>
                                 <th class="py-3 px-3 text-left font-bold">Jabatan</th>
                                 <th class="py-3 px-3 text-left font-bold">No HP</th>
+                                <th class="py-3 px-3 text-left font-bold">Shift</th>
                                 <th class="py-3 px-3 text-center font-bold">Role</th>
                                 <th class="py-3 px-3 text-center font-bold">Aksi</th>
                             </tr>
                         </thead>
                         <tbody id="adminUserTable">
                             <tr>
-                                <td colspan="6" class="py-8 text-center text-gray-400 text-xs">Memuat data...</td>
+                                <td colspan="7" class="py-8 text-center text-gray-400 text-xs">Memuat data...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -323,17 +389,11 @@
             <div class="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm space-y-3">
                 <div class="flex items-center justify-between">
                     <h3 class="font-black text-sm uppercase text-gray-400">Filter Riwayat</h3>
-                    <div class="flex gap-2">
-                        <!-- Update 2 Cetak PDF -->
-                        <button onclick="printPDF()"
-                            class="bg-rose-50 text-rose-600 px-3 py-1.5 rounded-lg text-[10px] font-bold hover:bg-rose-100 shadow-sm active:scale-95 transition-all"><i
-                                class="fas fa-file-pdf mr-1"></i> Cetak PDF</button>
-                        <button onclick="applyLogFilter()"
-                            class="bg-indigo-50 text-indigo-600 px-3 py-1.5 rounded-lg text-[10px] font-bold hover:bg-indigo-100 shadow-sm active:scale-95 transition-all"><i
-                                class="fas fa-filter mr-1"></i> Terapkan</button>
-                    </div>
+                    <button onclick="applyLogFilter()"
+                        class="bg-indigo-50 text-indigo-600 px-3 py-1.5 rounded-lg text-[10px] font-bold hover:bg-indigo-100"><i
+                            class="fas fa-filter mr-1"></i> Terapkan</button>
                 </div>
-                <div class="grid grid-cols-2 gap-2">
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                     <div>
                         <label class="text-[9px] font-bold text-gray-400 uppercase">Pilih Bulan</label>
                         <input type="month" id="filterBulan"
@@ -346,11 +406,21 @@
                             onchange="document.getElementById('filterBulan').value = ''; applyLogFilter()"
                             class="w-full bg-gray-50 border border-gray-100 rounded-xl p-2 text-xs font-bold outline-none text-gray-600">
                     </div>
+                    <div>
+                        <label class="text-[9px] font-bold text-gray-400 uppercase">Pilih Shift</label>
+                        <select id="filterShift" onchange="applyLogFilter()"
+                            class="w-full bg-gray-50 border border-gray-100 rounded-xl p-2 text-xs font-bold outline-none text-gray-600">
+                            <option value="">Semua Shift</option>
+                        </select>
+                    </div>
                 </div>
                 <div class="flex justify-between items-center pt-2">
                     <button onclick="resetLogFilter()" class="text-[10px] font-bold text-red-400 underline">Reset
                         Filter</button>
-                    <span id="logCount" class="text-[10px] font-bold text-gray-500">Total: 0 data</span>
+                    <div class="flex items-center gap-2">
+                        <span id="logCount" class="text-[10px] font-bold text-gray-500">Total: 0 data</span>
+                        <button onclick="exportMonthlyAttendance()" class="bg-emerald-50 text-emerald-600 px-3 py-2 rounded-lg text-[10px] font-bold hover:bg-emerald-100"><i class="fas fa-file-export mr-1"></i> Export Bulanan</button>
+                    </div>
                 </div>
             </div>
 
@@ -364,13 +434,14 @@
                                 <th class="py-3 px-3 text-left font-bold">Tanggal</th>
                                 <th class="py-3 px-3 text-left font-bold">Masuk</th>
                                 <th class="py-3 px-3 text-left font-bold">Keluar</th>
+                                <th class="py-3 px-3 text-left font-bold">Shift</th>
                                 <th class="py-3 px-3 text-center font-bold">Status</th>
                                 <th class="py-3 px-3 text-center font-bold">Lokasi</th>
                             </tr>
                         </thead>
                         <tbody id="adminAbsenceLog">
                             <tr>
-                                <td colspan="6" class="py-8 text-center text-gray-400 text-xs">Memuat data...</td>
+                                <td colspan="7" class="py-8 text-center text-gray-400 text-xs">Memuat data...</td>
                             </tr>
                         </tbody>
                     </table>
@@ -378,7 +449,45 @@
             </div>
         </main>
 
-        <!-- Navigasi Bawah (5 tab) -->
+        <!-- TAB: PERIZINAN ADMIN -->
+        <main id="tab-permit" class="tab-content p-6 space-y-6 pb-24">
+            <div class="flex items-center justify-between">
+                <h2 class="text-2xl font-black text-gray-900">Ajuan Izin</h2>
+                <span id="permitCount" class="px-3 py-2 rounded-xl bg-amber-50 text-amber-700 text-[10px] font-black uppercase">0 Ajuan</span>
+            </div>
+
+            <div class="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+                <div class="flex items-center justify-between gap-3">
+                    <label class="text-[10px] font-black text-gray-400 uppercase">Filter Bulan</label>
+                    <button onclick="resetPermitFilter()" class="text-[10px] font-bold text-red-400 underline">Reset</button>
+                </div>
+                <input type="month" id="permitMonthFilter" onchange="applyPermitFilter()"
+                    class="w-full bg-gray-50 border border-gray-100 rounded-xl p-3 text-xs font-bold outline-none text-gray-600">
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm">
+                    <p class="text-[10px] font-bold text-gray-400 uppercase">Menunggu</p>
+                    <h4 id="permitPendingCount" class="text-2xl font-black text-amber-500">0</h4>
+                </div>
+                <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm">
+                    <p class="text-[10px] font-bold text-gray-400 uppercase">Diproses</p>
+                    <h4 id="permitProcessedCount" class="text-2xl font-black text-emerald-500">0</h4>
+                </div>
+            </div>
+
+            <div id="adminPermitList" class="space-y-3">
+                <div class="bg-white p-5 rounded-2xl border border-gray-100 text-center text-gray-400 text-xs shadow-sm">Memuat ajuan izin...</div>
+            </div>
+
+            <div class="flex items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-gray-100 shadow-sm">
+                <button id="permitPrevBtn" onclick="changePermitPage(-1)" class="px-4 py-3 rounded-xl bg-gray-100 text-gray-500 text-[10px] font-black uppercase disabled:opacity-50 disabled:cursor-not-allowed">Prev</button>
+                <span id="permitPageInfo" class="text-[10px] font-black text-gray-500 uppercase">Page 1 / 1</span>
+                <button id="permitNextBtn" onclick="changePermitPage(1)" class="px-4 py-3 rounded-xl bg-indigo-50 text-indigo-600 text-[10px] font-black uppercase disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
+            </div>
+        </main>
+
+        <!-- Navigasi Bawah -->
         <nav
             class="fixed bottom-0 left-0 right-0 bg-white/90 backdrop-blur-xl border-t px-3 py-3 flex justify-around items-center z-[100]">
             <button onclick="switchTab('home')" id="nav-home"
@@ -400,6 +509,11 @@
                 class="hidden flex flex-col items-center gap-1 text-gray-400 transition-all">
                 <i class="fas fa-clock-rotate-left text-lg"></i>
                 <span class="text-[8px] font-bold uppercase">Log</span>
+            </button>
+            <button onclick="switchTab('permit')" id="nav-permit"
+                class="hidden flex flex-col items-center gap-1 text-gray-400 transition-all">
+                <i class="fas fa-file-circle-check text-lg"></i>
+                <span class="text-[8px] font-bold uppercase">Izin</span>
             </button>
             <button onclick="handleLogout()" class="flex flex-col items-center gap-1 text-red-400">
                 <i class="fas fa-power-off text-lg"></i>
@@ -423,6 +537,14 @@
             <select id="uRole" class="w-full p-4 bg-gray-50 rounded-2xl outline-none ring-1 ring-gray-100 font-bold">
                 <option value="pegawai">Pegawai</option>
                 <option value="admin">Admin</option>
+            </select>
+            <select id="uShift" class="w-full p-4 bg-gray-50 rounded-2xl outline-none ring-1 ring-gray-100 font-bold">
+                <option value="">Shift Otomatis (Berdasarkan Jam)</option>
+            </select>
+            <select id="uAttendanceMode" class="w-full p-4 bg-gray-50 rounded-2xl outline-none ring-1 ring-gray-100 font-bold">
+                <option value="normal">Mode Normal (Selfie)</option>
+                <option value="qr_only">Mode QR Only</option>
+                <option value="disabled">Nonaktifkan Absensi</option>
             </select>
             <input type="text" id="uPass" placeholder="Password"
                 class="w-full p-4 bg-gray-50 rounded-2xl outline-none ring-1 ring-gray-100">
@@ -463,31 +585,65 @@
         </div>
     </div>
 
+    <div id="adminQrModal" class="fixed inset-0 z-[720] bg-black/60 backdrop-blur-sm hidden items-center justify-center p-6">
+        <div class="bg-white w-full max-w-sm rounded-[2.5rem] p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-lg font-black text-gray-900">QR Absensi Admin</h3>
+                <button onclick="closeAdminQrModal()" class="text-gray-400"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="bg-gray-50 rounded-2xl p-4 border border-gray-100 text-center">
+                <div id="adminQrBox" class="min-h-[180px] flex items-center justify-center"></div>
+                <p id="adminQrExpiry" class="text-[10px] text-gray-500 font-bold mt-3">Memuat QR...</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="refreshAdminQr()" class="py-3 rounded-xl bg-slate-900 text-white text-[10px] font-black uppercase">Refresh QR</button>
+                <button onclick="closeAdminQrModal()" class="py-3 rounded-xl bg-gray-100 text-gray-600 text-[10px] font-black uppercase">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="qrScanModal" class="fixed inset-0 z-[730] bg-black/70 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-[2rem] p-4 shadow-2xl space-y-3">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-black text-gray-900">Scan QR Absensi</h3>
+                <button onclick="closeQrScanModal()" class="text-gray-400"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="qrReader" class="overflow-hidden rounded-2xl border border-gray-200"></div>
+            <p class="text-[10px] text-gray-500 text-center">Arahkan kamera ke QR dari akun admin.</p>
+            <button onclick="closeQrScanModal()" class="w-full py-3 rounded-xl bg-gray-100 text-gray-600 text-[10px] font-black uppercase">Batal</button>
+        </div>
+    </div>
+
     <div id="toast" class="toast">Notifikasi...</div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
     <script>
         /** VARIABEL GLOBAL */
         let user = null;
-        // Update 3: Multi Poin Koordinat Kantor
-        // diubah menjadi array of object
-        // setiap office punya lat, lng, rad
-        // index of object adalah index of array
-        let offices = [{ lat: -6.200000, lng: 106.816666, rad: 100 }];
+        let office = { lat: -6.200000, lng: 106.816666, rad: 100, points: [{ name: 'Titik 1', lat: -6.200000, lng: 106.816666, rad: 100 }] };
         let currentLoc = { lat: 0, lng: 0 };
         let attType = '';
+        let allPermitData = [];
+        let permitUsersCache = [];
+        let permitPage = 1;
+        const permitPageSize = 3;
+        let selectedOfficeIndex = 0;
+        let shiftData = [];
+        let qrModeEnabled = false;
+        let adminQrToken = '';
+        let qrReaderInstance = null;
+        let qrSubmitting = false;
+        let adminQrExpiryTs = 0;
+        let adminQrCountdownTimer = null;
+        let adminQrAutoRefreshTimer = null;
 
         // Peta Admin
-        let adminMap;
-        let adminMarkers = [];
-        let adminCircles = [];
-        let activeAdminIndex = 0;
+        let adminMap, adminMarker, adminCircle;
         // Peta User
         let userMap, userPosMarker;
-        let userOfficeCircles = [];
-        let userOfficeMarkers = [];
+        let userOfficeCircles = [], userOfficeMarkers = [];
 
         window.onload = () => {
             startTime();
@@ -498,8 +654,8 @@
             if (cachedOffice) {
                 try {
                     const parsed = JSON.parse(cachedOffice);
-                    if (parsed.lat && parsed.lng) {
-                        office = parsed;
+                    if ((parsed && parsed.points && parsed.points.length) || (parsed && parsed.lat && parsed.lng)) {
+                        office = normalizeOfficeData(parsed);
                         console.log('📍 Office dari cache:', JSON.stringify(office));
                     }
                 } catch (e) { }
@@ -508,6 +664,7 @@
             const saved = localStorage.getItem('presensi_user_v3');
             if (saved) {
                 user = JSON.parse(saved);
+                user.attendanceMode = String((user && user.attendanceMode) || 'normal').toLowerCase();
                 setupApp();
             }
         };
@@ -521,6 +678,7 @@
                 document.getElementById('nav-setting').classList.remove('hidden');
                 document.getElementById('nav-pegawai').classList.remove('hidden');
                 document.getElementById('nav-log').classList.remove('hidden');
+                document.getElementById('nav-permit').classList.remove('hidden');
             }
 
             // Beri waktu browser merender container utama
@@ -535,9 +693,12 @@
                     .withSuccessHandler(loc => {
                         if (loc && loc.lat && loc.lng && !loc.error) {
                             console.log('📍 getOfficeLocation berhasil:', JSON.stringify(loc));
-                            if (loc.offices) offices = loc.offices;
-                            localStorage.setItem('presensi_offices_v3', JSON.stringify(offices));
-                            initUserMap();
+                            office = normalizeOfficeData(loc);
+                            syncSelectedOfficeState();
+                            localStorage.setItem('presensi_office_v3', JSON.stringify(office));
+                            renderOfficePointList();
+                            // Init map jika belum ada
+                            initUserMap(office.lat, office.lng, office.rad);
                             updateGPSUI();
                         } else {
                             console.warn('⚠️ getOfficeLocation response:', JSON.stringify(loc));
@@ -550,6 +711,63 @@
             } catch (e) {
                 console.warn('getOfficeLocation tidak tersedia:', e);
             }
+        }
+
+        function normalizeOfficeData(raw) {
+            const fallbackPoints = [{ name: 'Titik 1', lat: -6.200000, lng: 106.816666, rad: 100 }];
+            const points = (raw && Array.isArray(raw.points) ? raw.points : []).map(function (point, index) {
+                return {
+                    name: point && point.name ? point.name : 'Titik ' + (index + 1),
+                    lat: parseFloat(point && point.lat) || 0,
+                    lng: parseFloat(point && point.lng) || 0,
+                    rad: parseInt(point && (point.rad || point.radius), 10) || 100
+                };
+            }).filter(function (point) {
+                return point.lat || point.lng;
+            });
+
+            if (!points.length && raw && raw.lat && raw.lng) {
+                points.push({
+                    name: 'Titik 1',
+                    lat: parseFloat(raw.lat) || 0,
+                    lng: parseFloat(raw.lng) || 0,
+                    rad: parseInt(raw.rad || raw.radius, 10) || 100
+                });
+            }
+
+            const safePoints = points.length ? points : fallbackPoints;
+            if (selectedOfficeIndex >= safePoints.length) selectedOfficeIndex = 0;
+            const selected = safePoints[selectedOfficeIndex] || safePoints[0];
+
+            return {
+                lat: selected.lat,
+                lng: selected.lng,
+                rad: selected.rad,
+                points: safePoints
+            };
+        }
+
+        function getSelectedOfficePoint() {
+            return office.points[selectedOfficeIndex] || office.points[0] || null;
+        }
+
+        function syncSelectedOfficeState() {
+            const point = getSelectedOfficePoint();
+            if (!point) return;
+            office.lat = point.lat;
+            office.lng = point.lng;
+            office.rad = point.rad;
+        }
+
+        function getNearestOfficePoint(lat, lng) {
+            let nearest = null;
+            (office.points || []).forEach(function (point, index) {
+                const dist = calculateDist(lat, lng, point.lat, point.lng);
+                if (!nearest || dist < nearest.dist) {
+                    nearest = { point: point, dist: dist, index: index };
+                }
+            });
+            return nearest;
         }
 
         function switchTab(id) {
@@ -565,18 +783,20 @@
             setTimeout(() => {
                 window.dispatchEvent(new Event('resize'));
                 if (id === 'setting') {
-                    initAdminMap();
+                    initAdminMap(office.lat, office.lng, office.rad);
                 } else if (id === 'home') {
                     if (userMap) {
                         userMap.invalidateSize();
                         centerMapOnUser();
                     } else {
-                        initUserMap();
+                        initUserMap(office.lat, office.lng, office.rad);
                     }
                 } else if (id === 'pegawai') {
                     loadPegawaiData();
                 } else if (id === 'log') {
                     loadAttendanceLog();
+                } else if (id === 'permit') {
+                    refreshData();
                 }
             }, 500);
         }
@@ -587,27 +807,29 @@
                 google.script.run
                     .withSuccessHandler(function (data) {
                         if (!data || !data.length) {
-                            document.getElementById('adminUserTable').innerHTML = '<tr><td colspan="6" class="py-8 text-center text-gray-400 text-xs">Belum ada data pegawai</td></tr>';
+                            document.getElementById('adminUserTable').innerHTML = '<tr><td colspan="7" class="py-8 text-center text-gray-400 text-xs">Belum ada data pegawai</td></tr>';
                             document.getElementById('pegawaiCount').innerText = '0';
                             return;
                         }
                         document.getElementById('pegawaiCount').innerText = data.length;
                         document.getElementById('adminUserTable').innerHTML = data.map(function (u, i) {
-                            var roleBadge = u[5] === 'admin' ? 'bg-amber-100 text-amber-700' : 'bg-indigo-50 text-indigo-600';
+                            var roleBadge = u[4] === 'admin' ? 'bg-amber-100 text-amber-700' : 'bg-indigo-50 text-indigo-600';
+                            var modeMeta = getAttendanceModeMeta(u[7]);
                             return '<tr class="' + (i % 2 === 0 ? 'bg-white' : 'bg-gray-50') + ' border-b border-gray-100">' +
                                 '<td class="py-3 px-3 font-bold text-gray-400">' + (i + 1) + '</td>' +
                                 '<td class="py-3 px-3 font-bold text-gray-900">' + u[1] + '</td>' +
                                 '<td class="py-3 px-3 text-gray-600">' + (u[2] || '-') + '</td>' +
                                 '<td class="py-3 px-3 text-gray-600">' + u[3] + '</td>' +
-                                '<td class="py-3 px-3 text-center"><span class="px-2 py-1 rounded-lg text-[9px] font-black uppercase ' + roleBadge + '">' + u[5] + '</span></td>' +
+                                '<td class="py-3 px-3 text-gray-600">' + (u[6] || '-') + '<div class="mt-1"><span class="px-2 py-0.5 rounded-lg text-[8px] font-black uppercase ' + modeMeta.className + '">' + modeMeta.label + '</span></div></td>' +
+                                '<td class="py-3 px-3 text-center"><span class="px-2 py-1 rounded-lg text-[9px] font-black uppercase ' + roleBadge + '">' + u[4] + '</span></td>' +
                                 '<td class="py-3 px-3 text-center"><div class="flex gap-1 justify-center">' +
-                                '<button onclick="openUserModal(\'' + u[0] + '\',\'' + u[1] + '\',\'' + u[2] + '\',\'' + u[3] + '\',\'' + u[5] + '\',\'' + u[4] + '\')" class="w-7 h-7 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center"><i class="fas fa-edit text-[10px]"></i></button>' +
+                                '<button onclick="openUserModal(\'' + u[0] + '\',\'' + u[1] + '\',\'' + u[2] + '\',\'' + u[3] + '\',\'' + u[4] + '\',\'' + u[5] + '\',\'' + (u[6] || '') + '\',\'' + (u[7] || 'normal') + '\')" class="w-7 h-7 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center"><i class="fas fa-edit text-[10px]"></i></button>' +
                                 '<button onclick="deleteUserUI(\'' + u[0] + '\')" class="w-7 h-7 bg-red-50 text-red-600 rounded-lg flex items-center justify-center"><i class="fas fa-trash text-[10px]"></i></button>' +
                                 '</div></td></tr>';
                         }).join('');
                     })
                     .withFailureHandler(function (err) {
-                        document.getElementById('adminUserTable').innerHTML = '<tr><td colspan="6" class="py-8 text-center text-red-400 text-xs">Gagal memuat data</td></tr>';
+                        document.getElementById('adminUserTable').innerHTML = '<tr><td colspan="7" class="py-8 text-center text-red-400 text-xs">Gagal memuat data</td></tr>';
                     })
                     .getUsers();
             } catch (e) {
@@ -620,14 +842,15 @@
         /** Load log absensi langsung dari backend */
         function loadAttendanceLog() {
             try {
-                document.getElementById('adminAbsenceLog').innerHTML = '<tr><td colspan="6" class="py-8 text-center text-gray-400 text-xs"><i class="fas fa-spinner fa-spin mr-2"></i> Memuat data...</td></tr>';
+                document.getElementById('adminAbsenceLog').innerHTML = '<tr><td colspan="7" class="py-8 text-center text-gray-400 text-xs"><i class="fas fa-spinner fa-spin mr-2"></i> Memuat data...</td></tr>';
                 google.script.run
                     .withSuccessHandler(function (data) {
                         allLogData = data || [];
+                        populateShiftFilterOptions(allLogData);
                         renderLogTable(allLogData);
                     })
                     .withFailureHandler(function (err) {
-                        document.getElementById('adminAbsenceLog').innerHTML = '<tr><td colspan="6" class="py-8 text-center text-red-400 text-xs">Gagal memuat log absensi</td></tr>';
+                        document.getElementById('adminAbsenceLog').innerHTML = '<tr><td colspan="7" class="py-8 text-center text-red-400 text-xs">Gagal memuat log absensi</td></tr>';
                     })
                     .getAttendanceLog();
             } catch (e) {
@@ -638,7 +861,7 @@
         function renderLogTable(data) {
             document.getElementById('logCount').innerText = 'Total: ' + data.length + ' data';
             if (!data.length) {
-                document.getElementById('adminAbsenceLog').innerHTML = '<tr><td colspan="6" class="py-8 text-center text-gray-400 text-xs">Belum ada riwayat absensi</td></tr>';
+                document.getElementById('adminAbsenceLog').innerHTML = '<tr><td colspan="7" class="py-8 text-center text-gray-400 text-xs">Belum ada riwayat absensi</td></tr>';
                 return;
             }
 
@@ -646,8 +869,11 @@
                 var nama = a[a.length - 1] || 'Anonim';
                 var mapsUrl = a[a.length - 2] || '#';
                 var status = a[9] || 'Hadir'; // Index J
+                var shiftName = a[12] || extractShiftName(status) || '-';
 
-                var statusBadge = status === 'Hadir'
+                var isLate = String(status).toLowerCase().indexOf('telat') === 0;
+                var isPresent = String(status).toLowerCase().indexOf('hadir') === 0;
+                var statusBadge = isPresent && !isLate
                     ? '<span class="px-2 py-1 bg-emerald-50 text-emerald-600 rounded-lg text-[9px] font-black uppercase">' + status + '</span>'
                     : '<span class="px-2 py-1 bg-amber-50 text-amber-600 rounded-lg text-[9px] font-black uppercase">' + status + '</span>';
 
@@ -658,6 +884,7 @@
                     '<td class="py-3 px-3 font-bold text-gray-600">' + a[2] + '</td>' +
                     '<td class="py-3 px-3 font-bold text-indigo-600">' + a[3] + '</td>' +
                     '<td class="py-3 px-3 font-bold text-red-500">' + (a[4] || '--:--') + '</td>' +
+                    '<td class="py-3 px-3 font-bold text-gray-600">' + shiftName + '</td>' +
                     '<td class="py-3 px-3 text-center">' + statusBadge + '</td>' +
                     '<td class="py-3 px-3 text-center">' +
                     '<a href="' + mapsUrl + '" target="_blank" class="inline-flex items-center justify-center w-8 h-8 bg-indigo-50 text-indigo-600 rounded-lg hover:bg-indigo-100 transition-colors"><i class="fas fa-map-location-dot text-[10px]"></i></a>' +
@@ -669,16 +896,24 @@
         function applyLogFilter() {
             var filterBulan = document.getElementById('filterBulan').value; // format: "YYYY-MM"
             var filterTanggal = document.getElementById('filterTanggal').value; // format: "YYYY-MM-DD"
+            var filterShift = document.getElementById('filterShift').value;
 
             var filtered = allLogData.filter(function (a) {
                 var tgl = a[2]; // ex: "2026-05-15"
+                var status = a[9] || 'Hadir';
+                var shiftName = a[12] || extractShiftName(status) || '';
                 if (!tgl) return false;
 
                 if (filterTanggal) {
-                    return tgl === filterTanggal;
+                    if (tgl !== filterTanggal) return false;
                 } else if (filterBulan) {
-                    return tgl.startsWith(filterBulan);
+                    if (!tgl.startsWith(filterBulan)) return false;
                 }
+
+                if (filterShift) {
+                    return String(shiftName).toLowerCase() === String(filterShift).toLowerCase();
+                }
+
                 return true;
             });
 
@@ -688,70 +923,216 @@
         function resetLogFilter() {
             document.getElementById('filterBulan').value = '';
             document.getElementById('filterTanggal').value = '';
+            document.getElementById('filterShift').value = '';
             renderLogTable(allLogData);
         }
 
-        function printPDF() {
-            var filterBulan = document.getElementById('filterBulan').value;
-            var filterTanggal = document.getElementById('filterTanggal').value;
+        function populateShiftFilterOptions(data) {
+            var shiftSelect = document.getElementById('filterShift');
+            if (!shiftSelect) return;
 
-            var dataToPrint = allLogData;
-            var titleStr = "Laporan Absensi Pegawai";
+            var shiftMap = {};
+            var shiftCountMap = {};
+            (data || []).forEach(function (row) {
+                var status = row[9] || 'Hadir';
+                var shiftName = row[12] || extractShiftName(status) || '';
+                if (!shiftName) return;
+                var normalizedName = String(shiftName).trim();
+                var key = normalizedName.toLowerCase();
+                shiftMap[key] = normalizedName;
+                shiftCountMap[key] = (shiftCountMap[key] || 0) + 1;
+            });
 
-            if (filterTanggal) {
-                dataToPrint = allLogData.filter(function (a) { return a[2] === filterTanggal; });
-                titleStr += " (" + filterTanggal + ")";
-            } else if (filterBulan) {
-                dataToPrint = allLogData.filter(function (a) { return a[2] && a[2].startsWith(filterBulan); });
-                titleStr += " (Bulan " + filterBulan + ")";
+            var selected = shiftSelect.value || '';
+            var orderedNames = [];
+
+            // Prioritaskan urutan shift dari menu Setting
+            (shiftData || []).forEach(function (shift) {
+                var name = String((shift && shift.name) || '').trim();
+                if (!name) return;
+                var key = name.toLowerCase();
+                if (shiftMap[key] && orderedNames.indexOf(shiftMap[key]) === -1) {
+                    orderedNames.push(shiftMap[key]);
+                }
+            });
+
+            // Tambahkan shift lain yang mungkin ada di data lama/log
+            Object.keys(shiftMap).forEach(function (key) {
+                if (orderedNames.indexOf(shiftMap[key]) === -1) {
+                    orderedNames.push(shiftMap[key]);
+                }
+            });
+
+            shiftSelect.innerHTML = ['<option value="">Semua Shift</option>']
+                .concat(orderedNames.map(function (name) {
+                    var key = String(name).toLowerCase();
+                    var count = shiftCountMap[key] || 0;
+                    return '<option value="' + name + '">' + name + ' (' + count + ')</option>';
+                }))
+                .join('');
+
+            if (selected) {
+                var selectedKey = String(selected).toLowerCase();
+                if (shiftMap[selectedKey]) {
+                    shiftSelect.value = shiftMap[selectedKey];
+                }
+            }
+        }
+
+        function exportMonthlyAttendance() {
+            const month = document.getElementById('filterBulan').value;
+            if (!month) return showToast('Pilih bulan terlebih dahulu untuk export absensi.');
+
+            showToast('Menyiapkan export absensi bulanan...');
+            google.script.run
+                .withSuccessHandler(function (res) {
+                    if (!res || !res.success) {
+                        showToast(res && res.message ? res.message : 'Gagal menyiapkan export absensi');
+                        return;
+                    }
+
+                    openAttendancePrintWindow(res);
+                })
+                .withFailureHandler(function () {
+                    showToast('Gagal menyiapkan export absensi');
+                })
+                .getMonthlyAttendanceReport(month);
+        }
+
+        function openAttendancePrintWindow(report) {
+            const popup = window.open('', 'printAttendanceReport', 'popup=yes,width=980,height=760');
+            if (!popup) {
+                showToast('Popup print diblokir browser. Izinkan pop-up lalu coba lagi.');
+                return;
             }
 
-            if (!dataToPrint || dataToPrint.length === 0) {
-                return showToast("Tidak ada data untuk dicetak!");
-            }
+            popup.document.open();
+            popup.document.write(buildAttendancePrintHtml(report));
+            popup.document.close();
+            popup.focus();
+            showToast('Laporan siap dicetak.');
+        }
 
-            showToast("Menyiapkan PDF...");
+        function buildAttendancePrintHtml(report) {
+            const rows = (report.rows || []).map(function (row) {
+                return `
+                    <tr>
+                        <td>${row.no}</td>
+                        <td>${escapeHtml(row.tanggal)}</td>
+                        <td>${escapeHtml(row.nama)}</td>
+                        <td>${escapeHtml(row.jabatan)}</td>
+                        <td>${escapeHtml(row.jamMasuk)}</td>
+                        <td>${escapeHtml(row.jamKeluar)}</td>
+                        <td>${escapeHtml(row.shift || '-')}</td>
+                        <td>${escapeHtml(row.status)}</td>
+                    </tr>
+                `;
+            }).join('') || '<tr><td colspan="8" style="text-align:center; padding:16px;">Tidak ada data absensi pada bulan ini.</td></tr>';
 
-            try {
-                const { jsPDF } = window.jspdf;
-                const doc = new jsPDF('p', 'pt', 'a4');
+            const headerTitle = report.letterhead && report.letterhead.namaInstansi ? report.letterhead.namaInstansi : 'Laporan Absensi Pegawai';
+            const headerUnit = report.letterhead && report.letterhead.namaUnit ? report.letterhead.namaUnit : '';
+            const headerAddress = report.letterhead && report.letterhead.alamat ? report.letterhead.alamat : '';
+            const headerContact = [
+                report.letterhead ? report.letterhead.kota : '',
+                report.letterhead ? report.letterhead.kontak : ''
+            ].filter(Boolean).join(' | ');
+            const monthLabel = formatMonthLabel(report.month);
 
-                // Header
-                doc.setFontSize(16);
-                doc.setFont("helvetica", "bold");
-                doc.text(titleStr, 40, 40);
+            return `<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Export Absensi ${escapeHtml(monthLabel)}</title>
+    <style>
+        * { box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; margin: 0; padding: 32px; color: #0f172a; }
+        .toolbar { display: flex; justify-content: flex-end; gap: 12px; margin-bottom: 20px; }
+        .toolbar button { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; }
+        .print-btn { background: #4f46e5; color: #fff; }
+        .close-btn { background: #e2e8f0; color: #0f172a; }
+        .sheet { max-width: 1100px; margin: 0 auto; }
+        .kop { display: flex; gap: 20px; align-items: center; border-bottom: 3px solid #0f172a; padding-bottom: 18px; margin-bottom: 20px; }
+        .logo { width: 88px; height: 88px; object-fit: contain; }
+        .kop-text { flex: 1; text-align: center; }
+        .kop-text h1 { margin: 0; font-size: 24px; text-transform: uppercase; }
+        .kop-text h2 { margin: 6px 0 0; font-size: 18px; }
+        .kop-text p { margin: 6px 0 0; font-size: 13px; color: #334155; }
+        .report-title { text-align: center; margin: 24px 0 20px; }
+        .report-title h3 { margin: 0; font-size: 18px; text-transform: uppercase; }
+        .report-title p { margin: 8px 0 0; font-size: 13px; color: #475569; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th, td { border: 1px solid #cbd5e1; padding: 10px 8px; vertical-align: top; }
+        th { background: #f8fafc; text-transform: uppercase; font-size: 11px; }
+        .meta { display: flex; justify-content: space-between; margin: 16px 0 20px; font-size: 12px; color: #475569; }
+        @media print {
+            body { padding: 0; }
+            .toolbar { display: none; }
+            .sheet { max-width: none; }
+        }
+    </style>
+</head>
+<body>
+    <div class="sheet">
+        <div class="toolbar">
+            <button class="close-btn" onclick="window.close()">Tutup</button>
+            <button class="print-btn" onclick="window.print()">Print / Save PDF</button>
+        </div>
+        <div class="kop">
+            ${report.letterhead && report.letterhead.logoUrl ? `<img src="${escapeHtml(report.letterhead.logoUrl)}" alt="Logo" class="logo">` : '<div style="width:88px;height:88px;"></div>'}
+            <div class="kop-text">
+                <h1>${escapeHtml(headerTitle)}</h1>
+                ${headerUnit ? `<h2>${escapeHtml(headerUnit)}</h2>` : ''}
+                ${headerAddress ? `<p>${escapeHtml(headerAddress)}</p>` : ''}
+                ${headerContact ? `<p>${escapeHtml(headerContact)}</p>` : ''}
+            </div>
+            <div style="width:88px;height:88px;"></div>
+        </div>
+        <div class="report-title">
+            <h3>Laporan Absensi Bulanan</h3>
+            <p>Periode: ${escapeHtml(monthLabel)}</p>
+        </div>
+        <div class="meta">
+            <span>Total data: ${report.total || 0}</span>
+            <span>Dicetak: ${escapeHtml(report.generatedAt || '-')}</span>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>No</th>
+                    <th>Tanggal</th>
+                    <th>Nama</th>
+                    <th>Jabatan</th>
+                    <th>Jam Masuk</th>
+                    <th>Jam Keluar</th>
+                    <th>Shift</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+        </table>
+    </div>
+</body>
+</html>`;
+        }
 
-                doc.setFontSize(10);
-                doc.setFont("helvetica", "normal");
-                doc.text("Dicetak pada: " + new Date().toLocaleString('id-ID'), 40, 60);
+        function formatMonthLabel(monthValue) {
+            if (!monthValue) return '-';
+            const parts = String(monthValue).split('-');
+            if (parts.length !== 2) return monthValue;
+            const year = parts[0];
+            const month = parseInt(parts[1], 10) - 1;
+            const monthNames = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            return (monthNames[month] || parts[1]) + ' ' + year;
+        }
 
-                // Mapping table data
-                var bodyData = dataToPrint.map(function (a, index) {
-                    var nama = a[a.length - 1] || 'Anonim';
-                    var tgl = a[2] || '-';
-                    var masuk = a[3] || '--:--';
-                    var keluar = a[4] || '--:--';
-                    var status = a[9] || 'Hadir';
-                    return [index + 1, nama, tgl, masuk, keluar, status];
-                });
-
-                doc.autoTable({
-                    startY: 80,
-                    head: [['No', 'Nama Pegawai', 'Tanggal', 'Masuk', 'Keluar', 'Status']],
-                    body: bodyData,
-                    theme: 'grid',
-                    styles: { fontSize: 9, cellPadding: 5 },
-                    headStyles: { fillColor: [79, 70, 229], textColor: [255, 255, 255], fontStyle: 'bold' },
-                    alternateRowStyles: { fillColor: [248, 250, 252] },
-                });
-
-                var filename = "Laporan_Absensi_" + (filterBulan || filterTanggal || "Semua") + ".pdf";
-                doc.save(filename);
-                showToast("PDF berhasil diunduh");
-            } catch (err) {
-                console.error("PDF Error:", err);
-                showToast("Gagal membuat PDF. Periksa koneksi internet.");
-            }
+        function escapeHtml(value) {
+            return String(value == null ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         }
 
         /** LOGIN & LOGOUT */
@@ -767,6 +1148,7 @@
                 .withSuccessHandler(res => {
                     if (res && res.success) {
                         user = res.user;
+                        user.attendanceMode = String((user && user.attendanceMode) || 'normal').toLowerCase();
                         localStorage.setItem('presensi_user_v3', JSON.stringify(user));
                         setupApp();
                     } else {
@@ -783,51 +1165,332 @@
 
         function handleLogout() {
             localStorage.removeItem('presensi_user_v3');
-            location.reload();
+            user = null;
+            document.getElementById('app').classList.add('hidden');
+            document.getElementById('loginScreen').classList.remove('hidden');
+            document.getElementById('loginPhone').value = '';
+            document.getElementById('loginPass').value = '';
+            document.getElementById('nav-setting').classList.add('hidden');
+            document.getElementById('nav-pegawai').classList.add('hidden');
+            document.getElementById('nav-log').classList.add('hidden');
+            document.getElementById('nav-permit').classList.add('hidden');
+            switchTab('home');
         }
 
-        /** KAMERA & SELFIE (menggunakan input file native) */
+        /** KAMERA & SELFIE */
+        let cameraPopup = null;
+
+        window.addEventListener('message', function (event) {
+            if (cameraPopup && event.source !== cameraPopup) return;
+            if (!event.data || event.data.source !== 'presensi-camera') return;
+
+            if (event.data.type === 'captured' && event.data.dataUrl) {
+                sendAttendancePayload(event.data.dataUrl);
+                return;
+            }
+
+            if (event.data.type === 'error') {
+                showToast(event.data.message || 'Kamera gagal dibuka.');
+                return;
+            }
+
+            if (event.data.type === 'cancel') {
+                showToast('Pengambilan foto dibatalkan.');
+            }
+        });
+
+        function getCameraPopupHtml() {
+            return `<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <title>Kamera Presensi</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: #020617;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+        }
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 16px;
+            background: rgba(15, 23, 42, 0.92);
+        }
+        .title {
+            font-size: 14px;
+            font-weight: 700;
+        }
+        .status {
+            padding: 10px 16px;
+            text-align: center;
+            font-size: 13px;
+            background: rgba(15, 23, 42, 0.92);
+        }
+        video {
+            width: 100%;
+            flex: 1;
+            object-fit: cover;
+            background: #000;
+        }
+        .actions {
+            display: flex;
+            gap: 12px;
+            padding: 16px;
+            background: rgba(15, 23, 42, 0.92);
+        }
+        button {
+            flex: 1;
+            border: 0;
+            border-radius: 999px;
+            padding: 14px 16px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+        }
+        .secondary { background: #334155; color: #fff; }
+        .primary { background: #4f46e5; color: #fff; }
+        canvas { display: none; }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <div class="title">Kamera Presensi</div>
+        <button class="secondary" style="flex:0 0 auto;padding:10px 14px;" onclick="cancelCapture()">Tutup</button>
+    </div>
+    <div id="status" class="status">Meminta izin kamera...</div>
+    <video id="preview" autoplay playsinline muted></video>
+    <canvas id="shot"></canvas>
+    <div class="actions">
+        <button class="secondary" onclick="cancelCapture()">Batal</button>
+        <button class="primary" onclick="captureFrame()">Ambil Foto</button>
+    </div>
+    <script>
+        let stream = null;
+        const statusEl = document.getElementById('status');
+        const videoEl = document.getElementById('preview');
+        const canvasEl = document.getElementById('shot');
+
+        function postToOpener(payload) {
+            if (window.opener && !window.opener.closed) {
+                window.opener.postMessage(Object.assign({ source: 'presensi-camera' }, payload), '*');
+            }
+        }
+
+        function stopStream() {
+            if (!stream) return;
+            stream.getTracks().forEach(function (track) { track.stop(); });
+            stream = null;
+        }
+
+        function cancelCapture() {
+            stopStream();
+            postToOpener({ type: 'cancel' });
+            window.close();
+        }
+
+        function captureFrame() {
+            if (!videoEl.videoWidth || !videoEl.videoHeight) {
+                statusEl.textContent = 'Preview kamera belum siap.';
+                return;
+            }
+            canvasEl.width = videoEl.videoWidth;
+            canvasEl.height = videoEl.videoHeight;
+            canvasEl.getContext('2d').drawImage(videoEl, 0, 0, canvasEl.width, canvasEl.height);
+            const dataUrl = canvasEl.toDataURL('image/jpeg', 0.6);
+            stopStream();
+            postToOpener({ type: 'captured', dataUrl: dataUrl });
+            window.close();
+        }
+
+        window.addEventListener('beforeunload', stopStream);
+
+        navigator.mediaDevices.getUserMedia({
+            video: {
+                facingMode: 'user',
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            },
+            audio: false
+        }).then(function (mediaStream) {
+            stream = mediaStream;
+            videoEl.srcObject = mediaStream;
+            statusEl.textContent = 'Kamera aktif. Ambil selfie Anda.';
+        }).catch(function (error) {
+            statusEl.textContent = 'Kamera gagal dibuka: ' + error.message;
+            postToOpener({ type: 'error', message: 'Kamera gagal dibuka: ' + error.message });
+        });
+    <\/script>
+</body>
+</html>`;
+        }
+
+        function openCameraPicker() {
+            cameraPopup = window.open('', 'presensiCamera', 'popup=yes,width=420,height=760');
+            if (!cameraPopup) {
+                showToast('Popup kamera diblokir browser. Izinkan pop-up untuk situs ini lalu coba lagi.');
+                return;
+            }
+
+            cameraPopup.document.open();
+            cameraPopup.document.write(getCameraPopupHtml());
+            cameraPopup.document.close();
+            cameraPopup.focus();
+        }
+
+        function sendAttendancePayload(dataUrl) {
+            showToast("📤 Mengirim absensi...");
+            google.script.run
+                .withSuccessHandler(function (res) {
+                    showToast(res.message);
+                    if (res.success) refreshData();
+                })
+                .withFailureHandler(function () {
+                    showToast("Gagal kirim absensi");
+                })
+                .submitAttendance(attType, currentLoc.lat, currentLoc.lng, user.id, dataUrl);
+        }
+
+        function sendAttendanceByQrToken(token) {
+            showToast("📤 Memproses absensi QR...");
+            google.script.run
+                .withSuccessHandler(function (res) {
+                    showToast(res.message);
+                    if (res.success) {
+                        closeQrScanModal();
+                        refreshData();
+                    } else {
+                        qrSubmitting = false;
+                    }
+                })
+                .withFailureHandler(function () {
+                    showToast("Gagal kirim absensi QR");
+                    qrSubmitting = false;
+                })
+                .submitAttendanceByQr(attType, currentLoc.lat, currentLoc.lng, user.id, token);
+        }
+
+        function shouldUseQrAttendance() {
+            var mode = String((user && user.attendanceMode) || 'normal').toLowerCase();
+            if (mode === 'disabled') {
+                showToast('Akses absensi Anda sedang dinonaktifkan admin.');
+                return null;
+            }
+            if (mode === 'qr_only') return true;
+            return !!qrModeEnabled;
+        }
+
         function startAttendance(type) {
             attType = type;
-            const dist = calculateDist(currentLoc.lat, currentLoc.lng, office.lat, office.lng);
-            if (dist > office.rad) return showToast("Gagal: Anda berada di luar radius kantor!");
+            const nearestOffice = getNearestOfficePoint(currentLoc.lat, currentLoc.lng);
+            if (!nearestOffice || nearestOffice.dist > nearestOffice.point.rad) return showToast("Gagal: Anda berada di luar radius semua titik kantor!");
 
-            // Buka kamera native via file input
-            var input = document.getElementById('cameraInput');
-            input.value = ''; // Reset
-            input.onchange = function (e) {
-                if (!e.target.files || !e.target.files[0]) return;
+            var qrMode = shouldUseQrAttendance();
+            if (qrMode === null) return;
+            if (qrMode) {
+                openQrScanModal();
+                return;
+            }
 
-                var file = e.target.files[0];
-                var reader = new FileReader();
-                reader.onload = function (ev) {
-                    // Resize foto agar tidak terlalu besar
-                    var img = new Image();
-                    img.onload = function () {
-                        var can = document.getElementById('canvas');
-                        var maxW = 640;
-                        var scale = (img.width > maxW) ? maxW / img.width : 1;
-                        can.width = img.width * scale;
-                        can.height = img.height * scale;
-                        can.getContext('2d').drawImage(img, 0, 0, can.width, can.height);
-                        var dataUrl = can.toDataURL('image/jpeg', 0.6);
+            openCameraPicker();
+        }
 
-                        showToast("📤 Mengirim absensi...");
-                        google.script.run
-                            .withSuccessHandler(function (res) {
-                                showToast(res.message);
-                                if (res.success) refreshData();
-                            })
-                            .withFailureHandler(function (err) {
-                                showToast("Gagal kirim absensi");
-                            })
-                            .submitAttendance(attType, currentLoc.lat, currentLoc.lng, user.id, dataUrl);
-                    };
-                    img.src = ev.target.result;
-                };
-                reader.readAsDataURL(file);
-            };
-            input.click();
+        function openAdminQrModal() {
+            if (!user || user.role !== 'admin') {
+                return showToast('Fitur ini hanya untuk admin.');
+            }
+
+            document.getElementById('adminQrModal').classList.replace('hidden', 'flex');
+            startAdminQrTimers();
+            refreshAdminQr();
+        }
+
+        function closeAdminQrModal() {
+            document.getElementById('adminQrModal').classList.replace('flex', 'hidden');
+            stopAdminQrTimers();
+        }
+
+        function refreshAdminQr() {
+            const box = document.getElementById('adminQrBox');
+            const exp = document.getElementById('adminQrExpiry');
+            box.innerHTML = '<div class="text-xs text-gray-500">Membuat QR...</div>';
+            exp.innerText = 'Menyiapkan token QR...';
+
+            google.script.run
+                .withSuccessHandler(function (res) {
+                    if (!res || !res.success || !res.token) {
+                        box.innerHTML = '<div class="text-xs text-red-500">Gagal membuat QR</div>';
+                        exp.innerText = (res && res.message) ? res.message : 'Gagal membuat QR';
+                        return;
+                    }
+
+                    adminQrToken = res.token;
+                    adminQrExpiryTs = Number(res.expiresAt || 0);
+                    box.innerHTML = '';
+                    new QRCode(box, {
+                        text: adminQrToken,
+                        width: 180,
+                        height: 180,
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+
+                    exp.innerText = 'Berlaku sampai: ' + (res.expiresText || '-');
+                    updateAdminQrCountdown();
+                })
+                .withFailureHandler(function () {
+                    box.innerHTML = '<div class="text-xs text-red-500">Gagal membuat QR</div>';
+                    exp.innerText = 'Terjadi gangguan koneksi ke server.';
+                })
+                .generateAttendanceQr(user.id);
+        }
+
+        function openQrScanModal() {
+            const modal = document.getElementById('qrScanModal');
+            modal.classList.replace('hidden', 'flex');
+
+            if (qrReaderInstance) {
+                try { qrReaderInstance.clear(); } catch (e) { }
+                qrReaderInstance = null;
+            }
+
+            qrSubmitting = false;
+            qrReaderInstance = new Html5Qrcode('qrReader');
+            qrReaderInstance.start(
+                { facingMode: 'environment' },
+                { fps: 10, qrbox: { width: 230, height: 230 } },
+                function (decodedText) {
+                    if (qrSubmitting) return;
+                    qrSubmitting = true;
+                    sendAttendanceByQrToken(decodedText);
+                },
+                function () {}
+            ).catch(function () {
+                showToast('Kamera QR tidak dapat diakses. Coba izinkan kamera.');
+            });
+        }
+
+        function closeQrScanModal() {
+            const modal = document.getElementById('qrScanModal');
+            modal.classList.replace('flex', 'hidden');
+
+            if (qrReaderInstance) {
+                qrReaderInstance.stop()
+                    .then(function () { return qrReaderInstance.clear(); })
+                    .catch(function () { })
+                    .finally(function () {
+                        qrReaderInstance = null;
+                        qrSubmitting = false;
+                    });
+            } else {
+                qrSubmitting = false;
+            }
         }
 
         /** FETCHING DATA */
@@ -839,29 +1502,45 @@
                         console.warn('⚠️ refreshData: res =', JSON.stringify(res));
                         if (res && res.error) showToast('Server error: ' + res.error);
                         // Tetap init map dengan default/cached coordinates
-                        initUserMap();
+                        initUserMap(office.lat, office.lng, office.rad);
                         updateGPSUI();
                         return;
                     }
 
                     console.log('📦 Response dari GAS diterima');
 
+                    if (res.currentUserMode && user) {
+                        user.attendanceMode = String(res.currentUserMode || 'normal').toLowerCase();
+                        localStorage.setItem('presensi_user_v3', JSON.stringify(user));
+                    }
+
                     // Parse settings kantor
                     if (res.settings) {
                         const s = res.settings;
-                        if (s.offices) {
-                            try { offices = JSON.parse(s.offices); } catch (e) { }
-                        } else {
-                            const rawLat = s.office_lat || s.officeLat || s.lat;
-                            const rawLng = s.office_lng || s.officeLng || s.lng;
-                            const rawRad = s.radius || s.rad;
-                            if (rawLat && rawLng) {
-                                offices = [{ lat: parseFloat(rawLat), lng: parseFloat(rawLng), rad: parseInt(rawRad) || 100 }];
-                            }
+                        console.log('⚙️ Settings:', JSON.stringify(s));
+
+                        // Coba berbagai kemungkinan key (case-insensitive sudah di-handle di backend)
+                        const rawOffice = s.office_points ? { points: JSON.parse(s.office_points || '[]') } : {
+                            lat: s.office_lat || s.officeLat || s.lat,
+                            lng: s.office_lng || s.officeLng || s.lng,
+                            rad: s.radius || s.rad
+                        };
+
+                        if ((rawOffice.points && rawOffice.points.length) || (rawOffice.lat && rawOffice.lng)) {
+                            office = normalizeOfficeData(rawOffice);
+                            syncSelectedOfficeState();
+                            // Cache ke localStorage
+                            localStorage.setItem('presensi_office_v3', JSON.stringify(office));
                         }
-                        localStorage.setItem('presensi_offices_v3', JSON.stringify(offices));
+                        console.log('📍 Office:', JSON.stringify(office));
+                        renderOfficePointList();
+
+                        fillLetterheadSettings(s);
+                        fillWorkShiftSettings(s);
                     }
-                    initUserMap();
+
+                    // Init map (selalu, walau settings kosong)
+                    initUserMap(office.lat, office.lng, office.rad);
 
                     const historyDiv = document.getElementById('userHistory');
                     if (res.history && res.history.length > 0) {
@@ -887,7 +1566,7 @@
                     console.error('❌ refreshData GAGAL:', err);
                     showToast("Gagal memuat data dari server");
                     // Tetap init map walau server gagal
-                    initUserMap();
+                    initUserMap(office.lat, office.lng, office.rad);
                 })
                 .getDashboardData(user.id, user.role);
         }
@@ -901,10 +1580,11 @@
             document.getElementById('statHadir2').innerText = res.stats.absenHariIni;
 
             if (document.getElementById('tab-setting').classList.contains('active')) {
-                initAdminMap();
+                initAdminMap(office.lat, office.lng, office.rad);
             }
 
             if (res.allUsers) {
+                permitUsersCache = res.allUsers;
                 document.getElementById('pegawaiCount').innerText = res.allUsers.length;
                 document.getElementById('adminUserTable').innerHTML = res.allUsers.map((u, i) => `
                     <tr class="${i % 2 === 0 ? 'bg-white' : 'bg-gray-50'} border-b border-gray-100 hover:bg-indigo-50 transition-colors">
@@ -912,12 +1592,13 @@
                         <td class="py-3 px-3 font-bold text-gray-900 whitespace-nowrap">${u[1]}</td>
                         <td class="py-3 px-3 text-gray-600">${u[2] || '-'}</td>
                         <td class="py-3 px-3 text-gray-600 whitespace-nowrap">${u[3]}</td>
+                        <td class="py-3 px-3 text-gray-600">${u[6] || '-'}<div class="mt-1">${renderAttendanceModeBadge(u[7])}</div></td>
                         <td class="py-3 px-3 text-center">
-                            <span class="px-2 py-1 rounded-lg text-[9px] font-black uppercase ${u[5] === 'admin' ? 'bg-amber-100 text-amber-700' : 'bg-indigo-50 text-indigo-600'}">${u[5]}</span>
+                            <span class="px-2 py-1 rounded-lg text-[9px] font-black uppercase ${u[4] === 'admin' ? 'bg-amber-100 text-amber-700' : 'bg-indigo-50 text-indigo-600'}">${u[4]}</span>
                         </td>
                         <td class="py-3 px-3 text-center">
                             <div class="flex gap-1 justify-center">
-                                <button onclick="openUserModal('${u[0]}','${u[1]}','${u[2]}','${u[3]}','${u[5]}','${u[4]}')" class="w-7 h-7 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center hover:bg-indigo-100"><i class="fas fa-edit text-[10px]"></i></button>
+                                <button onclick="openUserModal('${u[0]}','${u[1]}','${u[2]}','${u[3]}','${u[4]}','${u[5]}','${u[6] || ''}','${u[7] || 'normal'}')" class="w-7 h-7 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center hover:bg-indigo-100"><i class="fas fa-edit text-[10px]"></i></button>
                                 <button onclick="deleteUserUI('${u[0]}')" class="w-7 h-7 bg-red-50 text-red-600 rounded-lg flex items-center justify-center hover:bg-red-100"><i class="fas fa-trash text-[10px]"></i></button>
                             </div>
                         </td>
@@ -925,41 +1606,349 @@
                 `).join('');
             }
 
+            renderPermitTable(res.allPermits || [], res.allUsers || []);
+
             if (res.allAttendance) {
-                document.getElementById('adminAbsenceLog').innerHTML = res.allAttendance.map(a => `
-                    <div class="bg-white p-4 rounded-2xl border border-gray-100 space-y-3 shadow-sm">
-                        <div class="flex justify-between items-start">
-                            <div class="flex-1">
-                                <h4 class="font-bold text-gray-900 text-sm">${a[a.length - 1]}</h4>
-                                <p class="text-[10px] text-gray-400 font-bold mb-1">${a[2]}</p>
-                                <p class="text-[9px] text-gray-500">Masuk: <span class="text-indigo-600 font-bold">${a[3]}</span> • Keluar: <span class="text-red-500 font-bold">${a[4] || '--'}</span></p>
-                            </div>
-                            <div class="flex gap-2">
-                                <a href="${a[10]}" target="_blank" title="Foto Masuk" class="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 border-2 border-indigo-50 flex items-center justify-center">
-                                    <img src="${a[10]}" class="w-full h-full object-cover" onerror="this.outerHTML='<i class=\\'fas fa-user-circle text-gray-300\\'></i>'">
+                document.getElementById('adminAbsenceLog').innerHTML = res.allAttendance.map(a => {
+                    const photoIn = a[10] || '';
+                    const photoOut = a[11] || '';
+                    const shiftName = a[12] || extractShiftName(a[9]) || '-';
+                    const mapsUrl = a[a.length - 2] || '#';
+                    const userName = a[a.length - 1] || 'Anonim';
+
+                    return `
+                        <div class="bg-white p-4 rounded-2xl border border-gray-100 space-y-3 shadow-sm">
+                            <div class="flex justify-between items-start">
+                                <div class="flex-1">
+                                    <h4 class="font-bold text-gray-900 text-sm">${userName}</h4>
+                                    <p class="text-[10px] text-gray-400 font-bold mb-1">${a[2]}</p>
+                                    <p class="text-[9px] text-gray-500">Masuk: <span class="text-indigo-600 font-bold">${a[3]}</span> • Keluar: <span class="text-red-500 font-bold">${a[4] || '--'}</span> • Shift: <span class="text-slate-700 font-bold">${shiftName}</span></p>
+                                </div>
+                                <a href="${photoIn || photoOut}" target="_blank" class="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 border-2 border-indigo-50 flex items-center justify-center">
+                                    <img src="${photoIn || photoOut}" class="w-full h-full object-cover" onerror="this.outerHTML='<i class=\'fas fa-user-circle text-gray-300\'></i>'">
                                 </a>
-                                ${a[11] && typeof a[11] === 'string' && a[11].startsWith('http') && a[11] !== a[a.length - 2] ? `
-                                <a href="${a[11]}" target="_blank" title="Foto Keluar" class="w-12 h-12 rounded-xl overflow-hidden bg-gray-100 border-2 border-red-50 flex items-center justify-center">
-                                    <img src="${a[11]}" class="w-full h-full object-cover" onerror="this.outerHTML='<i class=\\'fas fa-user-circle text-gray-300\\'></i>'">
-                                </a>` : ''}
                             </div>
+                            <div class="pt-2 border-t border-dashed flex gap-2">
+                                <a href="${mapsUrl}" target="_blank" class="flex-1 bg-indigo-50 py-2 rounded-xl text-center text-[10px] font-bold text-indigo-600 active:scale-95 transition-all"><i class="fas fa-map-location-dot mr-1"></i> Lacak Lokasi</a>
+                            </div>
+                            ${photoOut ? `<div class="pt-2 border-t border-dashed"><a href="${photoOut}" target="_blank" class="block text-center text-[10px] font-bold text-emerald-600">Lihat selfie pulang</a></div>` : ''}
                         </div>
-                        <div class="pt-2 border-t border-dashed flex gap-2">
-                            <a href="${a[a.length - 2]}" target="_blank" class="flex-1 bg-indigo-50 py-2 rounded-xl text-center text-[10px] font-bold text-indigo-600 active:scale-95 transition-all"><i class="fas fa-map-location-dot mr-1"></i> Lacak Lokasi</a>
-                        </div>
-                    </div>
-                `).join('');
+                    `;
+                }).join('');
             }
         }
 
+        function fillLetterheadSettings(settings) {
+            if (!settings) return;
+            document.getElementById('kopNamaInstansi').value = settings.kop_nama_instansi || '';
+            document.getElementById('kopNamaUnit').value = settings.kop_nama_unit || '';
+            document.getElementById('kopAlamat').value = settings.kop_alamat || '';
+            document.getElementById('kopKota').value = settings.kop_kota || '';
+            document.getElementById('kopKontak').value = settings.kop_kontak || '';
+            document.getElementById('kopLogoUrl').value = settings.kop_logo_url || '';
+        }
+
+        function saveLetterheadSettings() {
+            const payload = {
+                namaInstansi: document.getElementById('kopNamaInstansi').value.trim(),
+                namaUnit: document.getElementById('kopNamaUnit').value.trim(),
+                alamat: document.getElementById('kopAlamat').value.trim(),
+                kota: document.getElementById('kopKota').value.trim(),
+                kontak: document.getElementById('kopKontak').value.trim(),
+                logoUrl: document.getElementById('kopLogoUrl').value.trim()
+            };
+
+            if (!payload.namaInstansi && !payload.namaUnit && !payload.alamat) {
+                return showToast('Isi minimal nama instansi, unit, atau alamat kop surat.');
+            }
+
+            showToast('Menyimpan identitas kop surat...');
+            google.script.run
+                .withSuccessHandler(function (res) {
+                    if (res && res.success) {
+                        showToast(res.message);
+                        refreshData();
+                    } else {
+                        showToast(res && res.message ? res.message : 'Gagal menyimpan kop surat');
+                    }
+                })
+                .withFailureHandler(function () {
+                    showToast('Gagal menyimpan kop surat');
+                })
+                .updateLetterheadSettings(payload);
+        }
+
+        function fillWorkShiftSettings(settings) {
+            if (!settings) return;
+
+            document.getElementById('workStart').value = settings.work_start || '';
+            document.getElementById('workEnd').value = settings.work_end || '';
+            document.getElementById('workTolerance').value = settings.work_tolerance || 0;
+            document.getElementById('breakStart').value = settings.break_start || '';
+            document.getElementById('breakEnd').value = settings.break_end || '';
+
+            shiftData = [];
+            if (settings.shift_data) {
+                try {
+                    shiftData = JSON.parse(settings.shift_data) || [];
+                } catch (e) {
+                    shiftData = [];
+                }
+            }
+
+            if (!shiftData.length) {
+                shiftData = [{ name: 'Shift 1', in: settings.work_start || '', out: settings.work_end || '', tolerance: parseInt(settings.work_tolerance || 0, 10) }];
+            }
+
+            qrModeEnabled = String(settings.qr_attendance_enabled || '0') === '1';
+            var qrToggle = document.getElementById('qrAttendanceEnabled');
+            if (qrToggle) qrToggle.checked = qrModeEnabled;
+
+            renderShiftList();
+            renderUserShiftOptions();
+        }
+
+        function renderUserShiftOptions() {
+            const shiftSelect = document.getElementById('uShift');
+            if (!shiftSelect) return;
+
+            const options = ['<option value="">Shift Otomatis (Berdasarkan Jam)</option>']
+                .concat((shiftData || []).map(function (shift) {
+                    const value = String(shift.name || '').trim();
+                    const label = value || 'Shift';
+                    return '<option value="' + label + '">' + label + ' (' + (shift.in || '--:--') + ' - ' + (shift.out || '--:--') + ')</option>';
+                }));
+
+            shiftSelect.innerHTML = options.join('');
+        }
+
+        function addShiftRow() {
+            shiftData.push({
+                name: 'Shift ' + (shiftData.length + 1),
+                in: '',
+                out: '',
+                tolerance: 0
+            });
+            renderShiftList();
+        }
+
+        function deleteShiftRow(index) {
+            if (shiftData.length <= 1) {
+                showToast('Minimal 1 shift harus tersedia.');
+                return;
+            }
+            shiftData.splice(index, 1);
+            renderShiftList();
+        }
+
+        function updateShiftValue(index, field, value) {
+            if (!shiftData[index]) return;
+            shiftData[index][field] = field === 'tolerance' ? (parseInt(value, 10) || 0) : value;
+        }
+
+        function renderShiftList() {
+            const listEl = document.getElementById('shiftList');
+            if (!listEl) return;
+
+            listEl.innerHTML = shiftData.map(function (shift, index) {
+                return `
+                    <div class="bg-gray-50 rounded-2xl p-3 space-y-2 border border-gray-100">
+                        <div class="flex items-center gap-2">
+                            <input type="text" value="${shift.name || ''}" oninput="updateShiftValue(${index}, 'name', this.value)" placeholder="Nama Shift" class="flex-1 bg-white rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                            <button onclick="deleteShiftRow(${index})" class="bg-red-50 text-red-500 px-3 py-2 rounded-xl text-[10px] font-black">Hapus</button>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <input type="time" value="${shift.in || ''}" oninput="updateShiftValue(${index}, 'in', this.value)" class="bg-white rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                            <input type="time" value="${shift.out || ''}" oninput="updateShiftValue(${index}, 'out', this.value)" class="bg-white rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                            <input type="number" min="0" value="${shift.tolerance || 0}" oninput="updateShiftValue(${index}, 'tolerance', this.value)" placeholder="Toleransi" class="bg-white rounded-xl px-3 py-2 text-xs font-bold outline-none">
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            renderUserShiftOptions();
+        }
+
+        function saveWorkShiftSettings() {
+            const payload = {
+                workStart: document.getElementById('workStart').value,
+                workEnd: document.getElementById('workEnd').value,
+                tolerance: parseInt(document.getElementById('workTolerance').value, 10) || 0,
+                breakStart: document.getElementById('breakStart').value,
+                breakEnd: document.getElementById('breakEnd').value,
+                qrAttendanceEnabled: !!document.getElementById('qrAttendanceEnabled').checked,
+                shifts: (shiftData || []).filter(function (shift) {
+                    return shift.in && shift.out;
+                }).map(function (shift, index) {
+                    return {
+                        name: shift.name || ('Shift ' + (index + 1)),
+                        in: shift.in,
+                        out: shift.out,
+                        tolerance: parseInt(shift.tolerance, 10) || 0
+                    };
+                })
+            };
+
+            if (!payload.workStart || !payload.workEnd) {
+                return showToast('Jam masuk dan jam pulang utama wajib diisi.');
+            }
+            if (!payload.shifts.length) {
+                return showToast('Isi minimal 1 shift dengan jam masuk dan pulang.');
+            }
+
+            showToast('Menyimpan jam kerja & shift...');
+            google.script.run
+                .withSuccessHandler(function (res) {
+                    if (res && res.success) {
+                        showToast(res.message);
+                        refreshData();
+                    } else {
+                        showToast(res && res.message ? res.message : 'Gagal menyimpan jam kerja');
+                    }
+                })
+                .withFailureHandler(function () {
+                    showToast('Gagal menyimpan jam kerja');
+                })
+                .updateWorkShiftSettings(payload);
+        }
+
+        function renderPermitTable(permits, users) {
+            const listEl = document.getElementById('adminPermitList');
+            const countEl = document.getElementById('permitCount');
+            const pendingEl = document.getElementById('permitPendingCount');
+            const processedEl = document.getElementById('permitProcessedCount');
+            const pageInfoEl = document.getElementById('permitPageInfo');
+            const prevBtn = document.getElementById('permitPrevBtn');
+            const nextBtn = document.getElementById('permitNextBtn');
+
+            if (!listEl || !countEl || !pendingEl || !processedEl || !pageInfoEl || !prevBtn || !nextBtn) return;
+
+            allPermitData = permits || [];
+            permitUsersCache = users || permitUsersCache;
+
+            const userMap = {};
+            (permitUsersCache || []).forEach(function (u) {
+                userMap[u[0]] = u[1];
+            });
+
+            const filteredPermits = getFilteredPermitData();
+            const pendingCount = filteredPermits.filter(function (p) { return p[5] === 'Menunggu'; }).length;
+            countEl.innerText = filteredPermits.length + ' Ajuan';
+            pendingEl.innerText = pendingCount;
+            processedEl.innerText = filteredPermits.length - pendingCount;
+
+            if (!filteredPermits.length) {
+                listEl.innerHTML = '<div class="bg-white p-5 rounded-2xl border border-gray-100 text-center text-gray-400 text-xs shadow-sm">Belum ada ajuan izin</div>';
+                pageInfoEl.innerText = 'Page 0 / 0';
+                prevBtn.disabled = true;
+                nextBtn.disabled = true;
+                return;
+            }
+
+            const totalPages = Math.max(1, Math.ceil(filteredPermits.length / permitPageSize));
+            if (permitPage > totalPages) permitPage = totalPages;
+            if (permitPage < 1) permitPage = 1;
+
+            const startIndex = (permitPage - 1) * permitPageSize;
+            const pagedPermits = filteredPermits.slice(startIndex, startIndex + permitPageSize);
+
+            pageInfoEl.innerText = 'Page ' + permitPage + ' / ' + totalPages;
+            prevBtn.disabled = permitPage === 1;
+            nextBtn.disabled = permitPage === totalPages;
+
+            listEl.innerHTML = pagedPermits.map(function (permit) {
+                const permitId = permit[0];
+                const userName = userMap[permit[1]] || 'Anonim';
+                const fileUrl = permit[6] || '';
+                const status = permit[5] || 'Menunggu';
+                const waiting = status === 'Menunggu';
+                const statusClass = status === 'Disetujui'
+                    ? 'bg-emerald-50 text-emerald-600'
+                    : status === 'Ditolak'
+                        ? 'bg-red-50 text-red-500'
+                        : 'bg-amber-50 text-amber-600';
+
+                return `
+                    <div class="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0 flex-1">
+                                <h4 class="font-bold text-gray-900 text-sm">${userName}</h4>
+                                <p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">${permit[3]} • ${permit[2]}</p>
+                            </div>
+                            <span class="px-3 py-1 rounded-xl text-[9px] font-black uppercase ${statusClass}">${status}</span>
+                        </div>
+                        <div class="bg-gray-50 rounded-2xl p-3">
+                            <p class="text-[10px] font-bold text-gray-400 uppercase mb-1">Alasan</p>
+                            <p class="text-xs text-gray-700 leading-relaxed">${permit[4] || '-'}</p>
+                        </div>
+                        <div class="flex gap-2">
+                            ${fileUrl ? `<a href="${fileUrl}" target="_blank" class="flex-1 bg-indigo-50 py-3 rounded-xl text-center text-[10px] font-bold text-indigo-600 active:scale-95 transition-all"><i class="fas fa-paperclip mr-1"></i> Lihat Lampiran</a>` : `<div class="flex-1 bg-gray-50 py-3 rounded-xl text-center text-[10px] font-bold text-gray-400">Tanpa Lampiran</div>`}
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="updatePermitStatusUI('${permitId}', 'Disetujui')" ${waiting ? '' : 'disabled'} class="py-3 rounded-xl text-[10px] font-bold text-white ${waiting ? 'bg-emerald-500 active:scale-95' : 'bg-emerald-200 cursor-not-allowed'} transition-all">Setujui</button>
+                            <button onclick="updatePermitStatusUI('${permitId}', 'Ditolak')" ${waiting ? '' : 'disabled'} class="py-3 rounded-xl text-[10px] font-bold text-white ${waiting ? 'bg-red-500 active:scale-95' : 'bg-red-200 cursor-not-allowed'} transition-all">Tolak</button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getFilteredPermitData() {
+            const monthEl = document.getElementById('permitMonthFilter');
+            const month = monthEl ? monthEl.value : '';
+            if (!month) return allPermitData.slice();
+
+            return allPermitData.filter(function (permit) {
+                return permit[2] && String(permit[2]).indexOf(month) === 0;
+            });
+        }
+
+        function applyPermitFilter() {
+            permitPage = 1;
+            renderPermitTable(allPermitData, permitUsersCache);
+        }
+
+        function resetPermitFilter() {
+            const monthEl = document.getElementById('permitMonthFilter');
+            if (monthEl) monthEl.value = '';
+            permitPage = 1;
+            renderPermitTable(allPermitData, permitUsersCache);
+        }
+
+        function changePermitPage(direction) {
+            permitPage += direction;
+            renderPermitTable(allPermitData, permitUsersCache);
+        }
+
+        function updatePermitStatusUI(id, status) {
+            if (!id || !status) return;
+            showToast('Memproses ajuan...');
+            google.script.run
+                .withSuccessHandler(function (res) {
+                    if (res && res.success) {
+                        showToast('Status izin berhasil diperbarui');
+                        refreshData();
+                    } else {
+                        showToast(res && res.message ? res.message : 'Gagal memperbarui status izin');
+                    }
+                })
+                .withFailureHandler(function () {
+                    showToast('Gagal memperbarui status izin');
+                })
+                .updatePermitStatus(id, status);
+        }
+
         /** CRUD PEGAWAI */
-        function openUserModal(id = '', nama = '', jab = '', phone = '', role = 'pegawai', pass = '') {
+        function openUserModal(id = '', nama = '', jab = '', phone = '', role = 'pegawai', pass = '', shift = '', attendanceMode = 'normal') {
             document.getElementById('editId').value = id;
             document.getElementById('uNama').value = nama;
             document.getElementById('uJab').value = jab;
             document.getElementById('uPhone').value = phone;
             document.getElementById('uRole').value = role;
             document.getElementById('uPass').value = pass;
+            renderUserShiftOptions();
+            document.getElementById('uShift').value = shift || '';
+            document.getElementById('uAttendanceMode').value = String(attendanceMode || 'normal').toLowerCase();
             document.getElementById('modalTitle').innerText = id ? "Edit Pegawai" : "Tambah Pegawai";
             document.getElementById('userModal').classList.replace('hidden', 'flex');
         }
@@ -975,7 +1964,9 @@
                 jabatan: document.getElementById('uJab').value,
                 phone: document.getElementById('uPhone').value,
                 role: document.getElementById('uRole').value,
-                password: document.getElementById('uPass').value
+                password: document.getElementById('uPass').value,
+                shift: document.getElementById('uShift').value || '',
+                attendanceMode: document.getElementById('uAttendanceMode').value || 'normal'
             };
             if (!data.nama || !data.phone) return showToast("Nama & HP wajib diisi!");
             showToast("Menyimpan data...");
@@ -1026,97 +2017,110 @@
         }
 
         function updateGPSUI() {
-            // Update 3: Multi Poin Koordinat Kantor
-            if (!offices || offices.length === 0) return;
-            let min_dist = 999999;
-            let isWithin = false;
-
-            for (let i = 0; i < offices.length; i++) {
-                const dist = calculateDist(currentLoc.lat, currentLoc.lng, offices[i].lat, offices[i].lng);
-                if (dist < min_dist) min_dist = dist;
-                if (dist <= offices[i].rad) {
-                    isWithin = true;
-                    break;
-                }
-            }
-
+            if (!office.points || !office.points.length) return;
+            const nearestOffice = getNearestOfficePoint(currentLoc.lat, currentLoc.lng);
+            const dist = nearestOffice ? nearestOffice.dist : Number.MAX_SAFE_INTEGER;
             const el = document.getElementById('gpsStatus');
             const distInfo = document.getElementById('distInfo');
 
-            if (isWithin) {
+            userOfficeCircles.forEach(function (circle) {
+                circle.setStyle({ color: '#ef4444', fillColor: '#ef4444' });
+            });
+
+            if (nearestOffice && dist <= nearestOffice.point.rad) {
                 el.innerHTML = '<span class="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></span> LOKASI VALID';
                 el.className = "px-3 py-2 rounded-xl text-[9px] font-black border border-emerald-100 bg-emerald-50 text-emerald-600 flex items-center gap-2";
-                distInfo.innerHTML = `<span class="text-emerald-600 italic font-black">Sudah dalam area kantor ✅</span>`;
-                if (userOfficeCircles) userOfficeCircles.forEach(c => c.setStyle({ color: '#10b981', fillColor: '#10b981' }));
+                distInfo.innerHTML = `<span class="text-emerald-600 italic font-black">Valid di ${nearestOffice.point.name} ✅</span>`;
+                if (userOfficeCircles[nearestOffice.index]) userOfficeCircles[nearestOffice.index].setStyle({ color: '#10b981', fillColor: '#10b981' });
             } else {
-                el.innerHTML = `<span class="w-2 h-2 bg-red-500 rounded-full animate-pulse"></span> LUAR RADIUS (${Math.round(min_dist)}m)`;
+                el.innerHTML = `<span class="w-2 h-2 bg-red-500 rounded-full animate-pulse"></span> LUAR RADIUS (${Math.round(dist)}m)`;
                 el.className = "px-3 py-2 rounded-xl text-[9px] font-black border border-red-100 bg-red-50 text-red-600 flex items-center gap-2";
-                distInfo.innerHTML = `Jarak terdekat: <span class="text-red-500 font-bold">${Math.round(min_dist)}m</span> lagi untuk bisa absen 📍`;
-                if (userOfficeCircles) userOfficeCircles.forEach(c => c.setStyle({ color: '#ef4444', fillColor: '#ef4444' }));
+                distInfo.innerHTML = `Jarak: <span class="text-red-500 font-bold">${Math.round(dist)}m</span> lagi untuk bisa absen 📍`;
             }
         }
 
         // --- USER MAP LOGIC (HOME) ---
         var _mapInitTimer = null;
 
-        function initUserMap() {
-            // Update 3: Multi Poin Koordinat Kantor
+        function initUserMap(lat, lng, rad) {
             const mc = document.getElementById('user-map');
             if (!mc) return;
 
+            syncSelectedOfficeState();
+
+            // Jika map sudah ada, update posisi marker kantor
             if (userMap) {
                 try {
-                    userOfficeCircles.forEach(c => userMap.removeLayer(c));
-                    userOfficeMarkers.forEach(m => userMap.removeLayer(m));
-                    userOfficeCircles = []; userOfficeMarkers = [];
-
-                    var officeIcon = L.divIcon({
-                        className: '',
-                        html: '<div style="font-size:24px; text-shadow: 0 2px 4px rgba(0,0,0,0.3);">🏢</div>',
-                        iconSize: [24, 24], iconAnchor: [12, 12]
-                    });
-
-                    offices.forEach((o, idx) => {
-                        userOfficeMarkers.push(L.marker([o.lat, o.lng], { icon: officeIcon }).addTo(userMap).bindPopup('🏢 Kantor ' + (idx + 1)));
-                        userOfficeCircles.push(L.circle([o.lat, o.lng], {
-                            color: '#ef4444', fillColor: '#ef4444', fillOpacity: 0.12, weight: 2, radius: o.rad, dashArray: '6 4'
-                        }).addTo(userMap));
-                    });
-
+                    renderUserOfficeLayers();
                     userMap.invalidateSize();
                     fitMapView();
+                    console.log('🔄 Map updated. Office points:', JSON.stringify(office.points));
                 } catch (e) { console.error('Update map error:', e); }
                 return;
             }
 
-            if (!offices || offices.length === 0) return;
+            if (!office.points || !office.points.length) return;
 
-            if (_mapInitTimer) { clearTimeout(_mapInitTimer); _mapInitTimer = null; }
+            // Cancel timer sebelumnya (jika data baru datang sebelum map dibuat)
+            if (_mapInitTimer) {
+                clearTimeout(_mapInitTimer);
+                _mapInitTimer = null;
+            }
+
+            // Tampilkan loading text
             mc.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#64748b;font-size:12px;font-weight:bold;">⏳ Memuat peta...</div>';
 
+            // Init map setelah delay — GUNAKAN office.* (global, selalu terbaru)
             _mapInitTimer = setTimeout(function () {
                 if (userMap) return;
                 _mapInitTimer = null;
+
                 mc.innerHTML = '';
+
                 try {
-                    userMap = L.map(mc, { zoomControl: false, center: [offices[0].lat, offices[0].lng], zoom: 15 });
-                    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(userMap);
+                    var primary = getSelectedOfficePoint() || office.points[0];
+                    var oLat = primary.lat;
+                    var oLng = primary.lng;
 
-                    var officeIcon = L.divIcon({ className: '', html: '<div style="font-size:24px; text-shadow: 0 2px 4px rgba(0,0,0,0.3);">🏢</div>', iconSize: [24, 24], iconAnchor: [12, 12] });
-                    var userIcon = L.divIcon({ className: '', html: '<div style="width:14px;height:14px;background:#3b82f6;border:3px solid white;border-radius:50%;box-shadow:0 0 0 4px rgba(59,130,246,0.3);animation:pulse 2s infinite"></div>', iconSize: [14, 14], iconAnchor: [7, 7] });
-
-                    offices.forEach((o, idx) => {
-                        userOfficeMarkers.push(L.marker([o.lat, o.lng], { icon: officeIcon }).addTo(userMap).bindPopup('🏢 Kantor ' + (idx + 1)));
-                        userOfficeCircles.push(L.circle([o.lat, o.lng], { color: '#ef4444', fillColor: '#ef4444', fillOpacity: 0.12, weight: 2, radius: o.rad, dashArray: '6 4' }).addTo(userMap));
+                    userMap = L.map(mc, {
+                        zoomControl: false,
+                        center: [oLat, oLng],
+                        zoom: 15
                     });
 
-                    var posLat = (currentLoc.lat !== 0) ? currentLoc.lat : offices[0].lat;
-                    var posLng = (currentLoc.lng !== 0) ? currentLoc.lng : offices[0].lng;
+                    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        maxZoom: 19,
+                        attribution: '© OpenStreetMap'
+                    }).addTo(userMap);
+
+                    renderUserOfficeLayers();
+
+                    // Marker posisi user (titik biru berkedip)
+                    var userIcon = L.divIcon({
+                        className: '',
+                        html: '<div style="width:14px;height:14px;background:#3b82f6;border:3px solid white;border-radius:50%;box-shadow:0 0 0 4px rgba(59,130,246,0.3);animation:pulse 2s infinite"></div>',
+                        iconSize: [14, 14],
+                        iconAnchor: [7, 7]
+                    });
+
+                    var posLat = (currentLoc.lat !== 0) ? currentLoc.lat : oLat;
+                    var posLng = (currentLoc.lng !== 0) ? currentLoc.lng : oLng;
                     userPosMarker = L.marker([posLat, posLng], { icon: userIcon }).addTo(userMap).bindPopup('📱 Posisi Anda');
 
+                    // Redraw + fitBounds
                     userMap.invalidateSize();
-                    setTimeout(function () { if (userMap) { userMap.invalidateSize(); fitMapView(); } }, 300);
+                    setTimeout(function () {
+                        if (userMap) {
+                            userMap.invalidateSize();
+                            fitMapView();
+                        }
+                    }, 300);
+                    setTimeout(function () { if (userMap) userMap.invalidateSize(); }, 800);
+
+                    console.log('✅ User map init. Office:', oLat, oLng, 'Points:', office.points.length);
+
                 } catch (e) {
+                    console.error("❌ Map Init Error:", e);
                     mc.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#ef4444;font-size:11px;font-weight:bold;text-align:center;padding:10px;">❌ Gagal memuat peta<br><small>' + e.message + '</small></div>';
                 }
             }, 1500);
@@ -1124,18 +2128,49 @@
 
         /** Fit map agar menampilkan posisi device + radius kantor */
         function fitMapView() {
-            // Update 3: Multi Poin Koordinat Kantor
             if (!userMap) return;
+
             var bounds = L.latLngBounds([]);
-            if (userOfficeCircles && userOfficeCircles.length > 0) {
-                userOfficeCircles.forEach(c => bounds.extend(c.getBounds()));
-            }
+
+            // Tambahkan area radius kantor
+            userOfficeCircles.forEach(function (circle) {
+                bounds.extend(circle.getBounds());
+            });
+
+            // Tambahkan posisi device
             if (currentLoc.lat !== 0 && currentLoc.lng !== 0) {
                 bounds.extend([currentLoc.lat, currentLoc.lng]);
             }
+
             if (bounds.isValid()) {
                 userMap.fitBounds(bounds, { padding: [25, 25], maxZoom: 18 });
             }
+        }
+
+        function renderUserOfficeLayers() {
+            if (!userMap) return;
+
+            userOfficeMarkers.forEach(function (marker) {
+                userMap.removeLayer(marker);
+            });
+            userOfficeCircles.forEach(function (circle) {
+                userMap.removeLayer(circle);
+            });
+            userOfficeMarkers = [];
+            userOfficeCircles = [];
+
+            (office.points || []).forEach(function (point) {
+                var officeIcon = L.divIcon({
+                    className: '',
+                    html: '<div style="font-size:24px; text-shadow: 0 2px 4px rgba(0,0,0,0.3);">🏢</div>',
+                    iconSize: [24, 24],
+                    iconAnchor: [12, 12]
+                });
+                userOfficeMarkers.push(L.marker([point.lat, point.lng], { icon: officeIcon }).addTo(userMap).bindPopup('🏢 ' + point.name));
+                userOfficeCircles.push(L.circle([point.lat, point.lng], {
+                    color: '#ef4444', fillColor: '#ef4444', fillOpacity: 0.12, weight: 2, radius: point.rad, dashArray: '6 4'
+                }).addTo(userMap));
+            });
         }
 
         function updateUserMapLive() {
@@ -1154,41 +2189,8 @@
         }
 
         // --- ADMIN MAP LOGIC ---
-        // Update 3: Multi Poin Koordinat Kantor
-        function populateAdminOfficeSelect() {
-            const sel = document.getElementById('adm-office-idx');
-            sel.innerHTML = offices.map((o, i) => `<option value="${i}" style="color:black">Kantor ${i + 1}</option>`).join('');
-            sel.value = activeAdminIndex;
-        }
-
-        function changeActiveOffice() {
-            activeAdminIndex = parseInt(document.getElementById('adm-office-idx').value);
-            const o = offices[activeAdminIndex];
-            document.getElementById('adm-lat').value = o.lat.toFixed(6);
-            document.getElementById('adm-lng').value = o.lng.toFixed(6);
-            document.getElementById('adm-rad').value = o.rad;
-            adminMap.panTo([o.lat, o.lng]);
-        }
-
-        function addOfficePoint() {
-            offices.push({ lat: offices[0].lat + 0.001, lng: offices[0].lng + 0.001, rad: 100 });
-            activeAdminIndex = offices.length - 1;
-            populateAdminOfficeSelect();
-            initAdminMap();
-        }
-
-        function removeOfficePoint() {
-            if (offices.length <= 1) return showToast("Minimal harus ada 1 lokasi kantor!");
-            if (confirm("Hapus titik kantor ini?")) {
-                offices.splice(activeAdminIndex, 1);
-                activeAdminIndex = 0;
-                populateAdminOfficeSelect();
-                initAdminMap();
-            }
-        }
-
-        function initAdminMap() {
-            if (!offices || offices.length === 0) return;
+        function initAdminMap(lat, lng, rad) {
+            if (!lat || !lng) return;
             var mc = document.getElementById('admin-map');
             if (!mc) return;
 
@@ -1201,80 +2203,170 @@
 
             setTimeout(function () {
                 mc.innerHTML = '';
+
                 try {
-                    adminMap = L.map(mc, { zoomControl: false, center: [offices[activeAdminIndex].lat, offices[activeAdminIndex].lng], zoom: 17 });
-                    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(adminMap);
+                    adminMap = L.map(mc, {
+                        zoomControl: false,
+                        center: [lat, lng],
+                        zoom: 17
+                    });
+
+                    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                        maxZoom: 19,
+                        attribution: '© OpenStreetMap'
+                    }).addTo(adminMap);
 
                     var adminOfficeIcon = L.divIcon({
                         className: '',
                         html: '<div style="font-size:24px; text-shadow: 0 2px 4px rgba(0,0,0,0.3);">🏢</div>',
-                        iconSize: [24, 24], iconAnchor: [12, 12]
+                        iconSize: [24, 24],
+                        iconAnchor: [12, 12]
                     });
 
-                    adminMarkers = []; adminCircles = [];
-                    offices.forEach((o, i) => {
-                        let isAct = (i === activeAdminIndex);
-                        let m = L.marker([o.lat, o.lng], { icon: adminOfficeIcon, draggable: true }).addTo(adminMap);
-                        let c = L.circle([o.lat, o.lng], { color: isAct ? '#ef4444' : '#64748b', fillColor: isAct ? '#ef4444' : '#64748b', fillOpacity: 0.2, weight: 2, radius: o.rad }).addTo(adminMap);
+                    adminMarker = L.marker([lat, lng], { icon: adminOfficeIcon, draggable: true }).addTo(adminMap);
+                    adminCircle = L.circle([lat, lng], {
+                        color: '#ef4444', fillColor: '#ef4444', fillOpacity: 0.2, weight: 2, radius: rad
+                    }).addTo(adminMap);
 
-                        m.on('drag', function (e) {
-                            var p = e.target.getLatLng();
-                            if (activeAdminIndex !== i) {
-                                activeAdminIndex = i;
-                                populateAdminOfficeSelect();
-                                adminCircles.forEach((cr, ci) => cr.setStyle({ color: ci === i ? '#ef4444' : '#64748b', fillColor: ci === i ? '#ef4444' : '#64748b' }));
-                            }
-                            document.getElementById('adm-lat').value = p.lat.toFixed(6);
-                            document.getElementById('adm-lng').value = p.lng.toFixed(6);
-                            offices[i].lat = p.lat; offices[i].lng = p.lng;
-                            c.setLatLng(p);
-                        });
-                        m.on('click', function () {
-                            activeAdminIndex = i;
-                            populateAdminOfficeSelect();
-                            changeActiveOffice();
-                            adminCircles.forEach((cr, ci) => cr.setStyle({ color: ci === i ? '#ef4444' : '#64748b', fillColor: ci === i ? '#ef4444' : '#64748b' }));
-                        });
+                    document.getElementById('adm-name').value = (getSelectedOfficePoint() || {}).name || ('Titik ' + (selectedOfficeIndex + 1));
+                    document.getElementById('adm-lat').value = lat.toFixed(6);
+                    document.getElementById('adm-lng').value = lng.toFixed(6);
+                    document.getElementById('adm-rad').value = rad;
 
-                        adminMarkers.push(m);
-                        adminCircles.push(c);
+                    adminMarker.on('drag', function (e) {
+                        var p = e.target.getLatLng();
+                        updateSelectedOfficeFromInputs(p.lat, p.lng, document.getElementById('adm-rad').value, document.getElementById('adm-name').value);
+                        document.getElementById('adm-lat').value = p.lat.toFixed(6);
+                        document.getElementById('adm-lng').value = p.lng.toFixed(6);
+                        adminCircle.setLatLng(p);
+                        renderOfficePointList();
                     });
-
-                    populateAdminOfficeSelect();
-                    changeActiveOffice();
 
                     adminMap.on('click', function (e) {
-                        adminMarkers[activeAdminIndex].setLatLng(e.latlng);
-                        adminCircles[activeAdminIndex].setLatLng(e.latlng);
+                        adminMarker.setLatLng(e.latlng);
+                        adminCircle.setLatLng(e.latlng);
+                        updateSelectedOfficeFromInputs(e.latlng.lat, e.latlng.lng, document.getElementById('adm-rad').value, document.getElementById('adm-name').value);
                         document.getElementById('adm-lat').value = e.latlng.lat.toFixed(6);
                         document.getElementById('adm-lng').value = e.latlng.lng.toFixed(6);
-                        offices[activeAdminIndex].lat = e.latlng.lat;
-                        offices[activeAdminIndex].lng = e.latlng.lng;
+                        renderOfficePointList();
                     });
 
                     adminMap.invalidateSize();
+                    setTimeout(function () { if (adminMap) adminMap.invalidateSize(); }, 300);
+                    setTimeout(function () { if (adminMap) adminMap.invalidateSize(); }, 800);
+
+                    console.log('✅ Admin map berhasil init');
+
                 } catch (e) {
+                    console.error("❌ Admin Map Init Error:", e);
                     mc.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#ef4444;font-size:11px;font-weight:bold;">❌ Gagal memuat peta admin</div>';
                 }
             }, 500);
         }
 
         function updateMapCircle() {
-            const r = parseInt(document.getElementById('adm-rad').value) || 0;
-            offices[activeAdminIndex].rad = r;
-            if (adminCircles[activeAdminIndex]) adminCircles[activeAdminIndex].setRadius(r);
+            const r = document.getElementById('adm-rad').value;
+            if (adminCircle) adminCircle.setRadius(parseInt(r) || 0);
+            updateSelectedOfficeFromInputs(document.getElementById('adm-lat').value, document.getElementById('adm-lng').value, r, document.getElementById('adm-name').value);
+            renderOfficePointList();
         }
 
         function saveGPS() {
-            localStorage.setItem('presensi_offices_v3', JSON.stringify(offices));
-            showToast("Menyimpan multi-lokasi...");
+            const la = document.getElementById('adm-lat').value;
+            const ln = document.getElementById('adm-lng').value;
+            const rd = document.getElementById('adm-rad').value;
+            const name = document.getElementById('adm-name').value;
+            if (!la || !ln || !rd) return showToast("Isi semua data!");
+
+            updateSelectedOfficeFromInputs(la, ln, rd, name);
+            syncSelectedOfficeState();
+
+            // Langsung update office & cache ke localStorage
+            office = normalizeOfficeData(office);
+            localStorage.setItem('presensi_office_v3', JSON.stringify(office));
+
+            showToast("Menyimpan...");
             google.script.run
                 .withSuccessHandler(res => {
                     showToast(res.message);
                     refreshData();
                 })
                 .withFailureHandler(err => showToast("Gagal simpan setting"))
-                .updateOffices(offices);
+                .updateOfficeSettings(JSON.stringify(office.points));
+        }
+
+        function updateSelectedOfficeFromInputs(lat, lng, rad, name) {
+            if (!office.points || !office.points.length) office.points = [];
+            if (!office.points[selectedOfficeIndex]) {
+                office.points[selectedOfficeIndex] = { name: 'Titik ' + (selectedOfficeIndex + 1), lat: 0, lng: 0, rad: 100 };
+            }
+            office.points[selectedOfficeIndex] = {
+                name: (name || '').trim() || ('Titik ' + (selectedOfficeIndex + 1)),
+                lat: parseFloat(lat) || 0,
+                lng: parseFloat(lng) || 0,
+                rad: parseInt(rad, 10) || 100
+            };
+            syncSelectedOfficeState();
+        }
+
+        function addOfficePoint() {
+            const baseLat = parseFloat(document.getElementById('adm-lat').value) || currentLoc.lat || office.lat || -6.200000;
+            const baseLng = parseFloat(document.getElementById('adm-lng').value) || currentLoc.lng || office.lng || 106.816666;
+            const baseRad = parseInt(document.getElementById('adm-rad').value, 10) || 100;
+            if (!office.points) office.points = [];
+            office.points.push({
+                name: 'Titik ' + (office.points.length + 1),
+                lat: baseLat,
+                lng: baseLng,
+                rad: baseRad
+            });
+            selectedOfficeIndex = office.points.length - 1;
+            syncSelectedOfficeState();
+            renderOfficePointList();
+            initAdminMap(office.lat, office.lng, office.rad);
+        }
+
+        function selectOfficePoint(index) {
+            selectedOfficeIndex = index;
+            syncSelectedOfficeState();
+            renderOfficePointList();
+            initAdminMap(office.lat, office.lng, office.rad);
+        }
+
+        function deleteOfficePoint(index) {
+            if ((office.points || []).length <= 1) return showToast('Minimal satu titik kantor harus tersedia.');
+            office.points.splice(index, 1);
+            if (selectedOfficeIndex >= office.points.length) selectedOfficeIndex = office.points.length - 1;
+            syncSelectedOfficeState();
+            renderOfficePointList();
+            initAdminMap(office.lat, office.lng, office.rad);
+        }
+
+        function renderOfficePointList() {
+            const listEl = document.getElementById('officePointList');
+            if (!listEl) return;
+
+            listEl.innerHTML = (office.points || []).map(function (point, index) {
+                const active = index === selectedOfficeIndex;
+                return `<div class="flex items-center justify-between gap-2 rounded-2xl px-3 py-3 ${active ? 'bg-indigo-600 text-white' : 'bg-white/10 text-white'}">
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[10px] font-black uppercase tracking-wider">${point.name}</p>
+                        <p class="text-[10px] opacity-80">${Number(point.lat || 0).toFixed(5)}, ${Number(point.lng || 0).toFixed(5)} • ${point.rad}m</p>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="selectOfficePoint(${index})" class="px-3 py-2 rounded-xl text-[10px] font-black ${active ? 'bg-white text-indigo-600' : 'bg-white/10 text-white'}">Pilih</button>
+                        <button onclick="deleteOfficePoint(${index})" class="px-3 py-2 rounded-xl text-[10px] font-black bg-red-500 text-white">Hapus</button>
+                    </div>
+                </div>`;
+            }).join('');
+
+            const point = getSelectedOfficePoint();
+            if (point) {
+                document.getElementById('adm-name').value = point.name || ('Titik ' + (selectedOfficeIndex + 1));
+                document.getElementById('adm-lat').value = Number(point.lat || 0).toFixed(6);
+                document.getElementById('adm-lng').value = Number(point.lng || 0).toFixed(6);
+                document.getElementById('adm-rad').value = point.rad || 100;
+            }
         }
 
         /** PERIZINAN / PERMITS */
@@ -1314,7 +2406,7 @@
                     type: pType,
                     reason: pReason,
                     fileName: pFile.name,
-                    fileData: e.target.result.split(',')[1]
+                    fileData: e.target.result
                 };
 
                 google.script.run
@@ -1356,11 +2448,92 @@
             return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
         }
 
+        function extractShiftName(status) {
+            const text = String(status || '');
+            const match = text.match(/\(([^)]+)\)\s*$/);
+            return match ? match[1].trim() : '';
+        }
+
         function showToast(msg) {
             const t = document.getElementById('toast');
             t.innerText = msg;
             t.style.bottom = '110px';
             setTimeout(() => t.style.bottom = '-100px', 3000);
+        }
+
+        function normalizeAttendanceMode(mode) {
+            var value = String(mode || '').toLowerCase();
+            if (value === 'qr_only') return 'qr_only';
+            if (value === 'disabled') return 'disabled';
+            return 'normal';
+        }
+
+        function getAttendanceModeMeta(mode) {
+            var normalized = normalizeAttendanceMode(mode);
+            if (normalized === 'qr_only') {
+                return {
+                    label: 'QR Only',
+                    className: 'bg-sky-50 text-sky-600'
+                };
+            }
+            if (normalized === 'disabled') {
+                return {
+                    label: 'Nonaktif',
+                    className: 'bg-red-50 text-red-600'
+                };
+            }
+            return {
+                label: 'Normal',
+                className: 'bg-emerald-50 text-emerald-600'
+            };
+        }
+
+        function renderAttendanceModeBadge(mode) {
+            var meta = getAttendanceModeMeta(mode);
+            return '<span class="px-2 py-0.5 rounded-lg text-[8px] font-black uppercase ' + meta.className + '">' + meta.label + '</span>';
+        }
+
+        function startAdminQrTimers() {
+            stopAdminQrTimers();
+
+            adminQrCountdownTimer = setInterval(function () {
+                updateAdminQrCountdown();
+            }, 1000);
+
+            adminQrAutoRefreshTimer = setInterval(function () {
+                var modal = document.getElementById('adminQrModal');
+                if (modal && modal.classList.contains('flex')) {
+                    refreshAdminQr();
+                }
+            }, 90000);
+        }
+
+        function stopAdminQrTimers() {
+            if (adminQrCountdownTimer) {
+                clearInterval(adminQrCountdownTimer);
+                adminQrCountdownTimer = null;
+            }
+            if (adminQrAutoRefreshTimer) {
+                clearInterval(adminQrAutoRefreshTimer);
+                adminQrAutoRefreshTimer = null;
+            }
+        }
+
+        function updateAdminQrCountdown() {
+            var exp = document.getElementById('adminQrExpiry');
+            if (!exp || !adminQrExpiryTs) return;
+
+            var remainingMs = adminQrExpiryTs - Date.now();
+            if (remainingMs <= 0) {
+                exp.innerText = 'QR kedaluwarsa, menyiapkan QR baru...';
+                refreshAdminQr();
+                return;
+            }
+
+            var sec = Math.floor(remainingMs / 1000);
+            var min = Math.floor(sec / 60);
+            var s = sec % 60;
+            exp.innerText = 'Berlaku ' + min + 'm ' + String(s).padStart(2, '0') + 's lagi';
         }
     </script>
 </body>

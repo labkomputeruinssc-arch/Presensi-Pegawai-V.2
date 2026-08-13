@@ -1,7 +1,7 @@
-# 📍 Presensi Pro v1
+# 📍 Aplikasi Presensi Pro v2
 
 **Aplikasi Presensi Pegawai Berbasis Lokasi (GPS) dan Selfie**
-Presensi Pro v1 adalah sistem absensi modern yang dirancang menggunakan Google Apps Script sebagai Backend dan antarmuka HTML/Tailwind CSS yang responsif. Sistem ini memvalidasi kehadiran pegawai berdasarkan titik koordinat (radius kantor) dan menyertakan bukti foto *selfie* real-time.
+Presensi Pro v2 adalah sistem absensi modern yang dirancang menggunakan Google Apps Script sebagai Backend dan antarmuka HTML/Tailwind CSS yang responsif. Sistem ini memvalidasi kehadiran pegawai berdasarkan titik koordinat (radius kantor / Multi Kantor) dan menyertakan bukti foto *selfie* real-time Masuk dan Pulang.
 
 ## 📸 Screenshots
 
@@ -11,8 +11,9 @@ Presensi Pro v1 adalah sistem absensi modern yang dirancang menggunakan Google A
   <img src="assets/Menu%20Setup%20Lokasi%20kantor%20dan%20Radius.webp" width="30%" alt="Setup Lokasi">
   <img src="assets/Menu%20kelola%20Pegawai.webp" width="30%" alt="Kelola Pegawai">
   <img src="assets/Menu%20Log%20Absensi.webp" width="30%" alt="Log Absensi">
+  
 </div>
-
+![alt text](image.png)
 
 ---
 
@@ -48,7 +49,7 @@ Ikuti langkah-langkah di bawah ini untuk menginstal dan menggunakan aplikasi ini
    - `Settings`
 3. Buat Header di Baris 1 untuk masing-masing Sheet:
    - **Users**: `id_user` | `nama` | `jabatan` | `nomor_hp` | `password` | `role` | `foto`
-   - **Attendance**: `id_absen` | `id_user` | `tanggal` | `jam_masuk` | `jam_keluar` | `lat_in` | `lng_in` | `lat_out` | `lng_out` | `status` | `foto`
+   - **Attendance**: `id_absen` | `id_user` | `tanggal` | `jam_masuk` | `jam_keluar` | `lat_in` | `lng_in` | `lat_out` | `lng_out` | `status` | `photoIn` | `photoOut`
    - **Permits**: `  id_izin` | `id_user` | `tanggal` | `jenis` | `alasan` | `lampiran` | `status_approval`
    - **Settings**: `key` | `value`
 4. Di Sheet **Settings**, isi data default di baris 2, 3, dan 4:
@@ -116,10 +117,7 @@ Ikuti langkah-langkah di bawah ini untuk menginstal dan menggunakan aplikasi ini
 ---
 
 ## 🆕 Update Terbaru (Changelog)
-- **1. 🔧 Perbaikan Kompatibilitas Kodular (WebViewer)**: Atribut input file kamera telah disesuaikan agar bisa berintegrasi lancar saat dibungkus menjadi aplikasi Android menggunakan Kodular/App Inventor. (Telah ditambahkan dokumentasi teknisnya di bagian bawah).
-- **2. 🖨️ Fitur Eksport PDF**: Penambahan tombol "Cetak PDF" pada tabel Log Absensi Admin yang dikombinasikan dengan filter (berdasarkan Bulan/Tanggal) untuk mempermudah pelaporan.
-- **3. 🏢 Multi-Lokasi (Multi-Office)**: Menambahkan fitur untuk mengatur dan memvalidasi presensi berdasarkan **banyak titik koordinat** (misalnya: Kantor Pusat, Cabang A, Gudang B) dalam satu aplikasi. Pengguna akan divalidasi berdasarkan lokasi terdekat.
-
+![alt text](image-1.png)
 ---
 
 ## 📱 Integrasi WebViewer (Kodular / App Inventor)
