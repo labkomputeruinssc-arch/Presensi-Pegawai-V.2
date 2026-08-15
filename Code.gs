@@ -165,7 +165,7 @@ function processAttendance(type, lat, lng, userId, selfieData, options) {
         if (data[i][1] == userId && recordDate == today) {
           if (data[i][4] !== "") return { success: false, message: "Anda sudah absen keluar hari ini!" };
 
-          // Troubleshooting: fitur lembur/pulang cepat bisa dimatikan sementara via Settings[enable_overtime]=1/0.
+          // Troubleshooting: fitur lembur bisa dimatikan sementara via Settings[enable_overtime]=1/0.
           var overtimeEnabled = String(settings.enable_overtime || '0') === '1';
           var shiftName = String(data[i][12] || getUserAssignedShift(userId) || '').trim();
           var checkoutMeta = overtimeEnabled
@@ -179,10 +179,8 @@ function processAttendance(type, lat, lng, userId, selfieData, options) {
           var baseStatus = stripCheckoutNotes(String(data[i][9] || 'Hadir'));
           var statusNotes = [];
           if (overtimeEnabled && checkoutMeta.overtimeMinutes > 0) {
-            statusNotes.push('Lembur ' + checkoutMeta.overtimeLabel);
-          }
-          if (overtimeEnabled && checkoutMeta.earlyLeaveMinutes > 0) {
-            statusNotes.push('Pulang cepat ' + checkoutMeta.earlyLeaveLabel);
+            var overtimeShiftText = checkoutMeta.shiftName ? ' (' + checkoutMeta.shiftName + ')' : '';
+            statusNotes.push('Lembur ' + checkoutMeta.overtimeMinutes + ' menit' + overtimeShiftText);
           }
           var statusWithCheckoutNote = statusNotes.length
             ? (baseStatus + ' | ' + statusNotes.join(' | '))
@@ -195,15 +193,12 @@ function processAttendance(type, lat, lng, userId, selfieData, options) {
           sheet.getRange(i + 1, 12).setValue(photoUrl); // Foto Keluar di kolom terpisah
           sheet.getRange(i + 1, 14).setValue(overtimeEnabled ? (checkoutMeta.overtimeMinutes || 0) : 0); // Menit lembur
           sheet.getRange(i + 1, 15).setValue(overtimeEnabled ? (checkoutMeta.overtimeLabel || '') : ''); // Label lembur
-          sheet.getRange(i + 1, 16).setValue(overtimeEnabled ? (checkoutMeta.earlyLeaveMinutes || 0) : 0); // Menit pulang cepat
-          sheet.getRange(i + 1, 17).setValue(overtimeEnabled ? (checkoutMeta.earlyLeaveLabel || '') : ''); // Label pulang cepat
+          sheet.getRange(i + 1, 16).setValue(0); // Menit pulang cepat dimatikan
+          sheet.getRange(i + 1, 17).setValue(''); // Label pulang cepat dimatikan
 
           var outMessage = 'Absen Keluar Berhasil!';
           if (overtimeEnabled && checkoutMeta.overtimeMinutes > 0) {
-            outMessage += ' Lembur ' + checkoutMeta.overtimeLabel + '.';
-          }
-          if (overtimeEnabled && checkoutMeta.earlyLeaveMinutes > 0) {
-            outMessage += ' Pulang cepat ' + checkoutMeta.earlyLeaveLabel + '.';
+            outMessage += ' Lembur ' + checkoutMeta.overtimeMinutes + ' menit' + (checkoutMeta.shiftName ? ' (' + checkoutMeta.shiftName + ')' : '') + '.';
           }
           if (!requireSelfie) outMessage += ' (QR)';
           return {
@@ -504,6 +499,8 @@ function updateLetterheadSettings(payload) {
 function updateWorkShiftSettings(payload) {
   try {
     var shifts = sanitizeShiftData(payload.shifts || []);
+    var enableOvertime = payload.enableOvertime === true || String(payload.enableOvertime) === '1';
+    var overtimeMinMinutes = parseInt(payload.overtimeMinMinutes, 10) || 0;
 
     updateSettingsValues({
       work_start: payload.workStart || '',
@@ -512,10 +509,13 @@ function updateWorkShiftSettings(payload) {
       break_start: payload.breakStart || '',
       break_end: payload.breakEnd || '',
       shift_data: JSON.stringify(shifts),
-      qr_attendance_enabled: payload.qrAttendanceEnabled ? '1' : '0'
+      qr_attendance_enabled: payload.qrAttendanceEnabled ? '1' : '0',
+      enable_overtime: enableOvertime ? '1' : '0',
+      overtime_min_minutes: overtimeMinMinutes,
+      early_leave_min_minutes: 0
     });
 
-    return { success: true, message: 'Jam kerja & shift berhasil disimpan!' };
+    return { success: true, message: 'Jam kerja, shift, dan pengaturan lembur berhasil disimpan!' };
   } catch (e) {
     return { success: false, message: e.toString() };
   }
@@ -1128,21 +1128,18 @@ function calculateCheckoutMeta(nowTime, settings, shiftName) {
   var outMinutes = parseTimeToMinutes(selectedShift.out);
   var signedDiff = ((nowMinutes - outMinutes + 720) % 1440) - 720;
   var overtimeMinutes = signedDiff > 0 ? signedDiff : 0;
-  var earlyLeaveMinutes = signedDiff < 0 ? Math.abs(signedDiff) : 0;
+  var earlyLeaveMinutes = 0;
 
   // Bisa disimpan di Settings sebagai overtime_min_minutes (opsional)
   var minOvertime = parseInt(settings && settings.overtime_min_minutes, 10) || 0;
   if (overtimeMinutes < minOvertime) overtimeMinutes = 0;
 
-  // Bisa disimpan di Settings sebagai early_leave_min_minutes (opsional)
-  var minEarlyLeave = parseInt(settings && settings.early_leave_min_minutes, 10) || 0;
-  if (earlyLeaveMinutes < minEarlyLeave) earlyLeaveMinutes = 0;
-
   return {
     overtimeMinutes: overtimeMinutes,
     overtimeLabel: formatMinutesAsDuration(overtimeMinutes),
     earlyLeaveMinutes: earlyLeaveMinutes,
-    earlyLeaveLabel: formatMinutesAsDuration(earlyLeaveMinutes)
+    earlyLeaveLabel: formatMinutesAsDuration(earlyLeaveMinutes),
+    shiftName: String(selectedShift.name || '').trim()
   };
 }
 

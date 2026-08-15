@@ -322,6 +322,23 @@
                     </button>
                 </div>
 
+                <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
+                    <label class="flex items-center justify-between gap-3 cursor-pointer">
+                        <div>
+                            <p class="text-[10px] font-black text-amber-700 uppercase tracking-wider">Fitur Lembur</p>
+                            <p class="text-[10px] text-amber-600">Jika aktif, sistem akan catat lembur saat absen keluar.</p>
+                        </div>
+                        <input type="checkbox" id="overtimeEnabled" class="w-5 h-5 accent-amber-500">
+                    </label>
+
+                    <div class="grid grid-cols-1 gap-2">
+                        <div class="bg-white rounded-xl p-3 border border-amber-100">
+                            <p class="text-[9px] text-amber-500 uppercase font-bold mb-1">Minimal Lembur (menit)</p>
+                            <input type="number" id="overtimeMinMinutes" min="0" placeholder="0" class="w-full bg-transparent text-sm font-bold outline-none text-gray-800">
+                        </div>
+                    </div>
+                </div>
+
                 <div class="flex justify-end">
                     <button onclick="saveWorkShiftSettings()"
                         class="bg-emerald-500 text-white px-6 py-3 rounded-2xl text-xs font-black shadow-lg shadow-emerald-200 active:scale-95 transition-all">SIMPAN JAM KERJA</button>
@@ -675,6 +692,11 @@
             if (saved) {
                 user = JSON.parse(saved);
                 user.attendanceMode = String((user && user.attendanceMode) || 'normal').toLowerCase();
+                const cachedSettings = getCachedSettings();
+                if (cachedSettings && Object.keys(cachedSettings).length) {
+                    fillLetterheadSettings(cachedSettings);
+                    fillWorkShiftSettings(cachedSettings);
+                }
                 setupApp();
             }
         };
@@ -850,10 +872,10 @@
                     }
 
                     var s = res.settings || {};
-                    if (s && Object.keys(s).length) {
+                    var cachedSettings = getCachedSettings();
+                    s = Object.assign({}, cachedSettings, s || {});
+                    if (Object.keys(s).length) {
                         setCachedSettings(s);
-                    } else {
-                        s = getCachedSettings();
                     }
 
                     let rawOffice = {
@@ -2125,10 +2147,10 @@
                     // Parse settings kantor
                     if (res.settings) {
                         let s = res.settings;
-                        if (s && Object.keys(s).length) {
+                        var cachedSettings = getCachedSettings();
+                        s = Object.assign({}, cachedSettings, s || {});
+                        if (Object.keys(s).length) {
                             setCachedSettings(s);
-                        } else {
-                            s = getCachedSettings();
                         }
                         console.log('⚙️ Settings:', JSON.stringify(s));
 
@@ -2290,6 +2312,17 @@
             }
 
             showToast('Menyimpan identitas kop surat...');
+
+            var cachedBeforeSave = getCachedSettings();
+            setCachedSettings(Object.assign({}, cachedBeforeSave, {
+                kop_nama_instansi: payload.namaInstansi,
+                kop_nama_unit: payload.namaUnit,
+                kop_alamat: payload.alamat,
+                kop_kota: payload.kota,
+                kop_kontak: payload.kontak,
+                kop_logo_url: payload.logoUrl
+            }));
+
             google.script.run
                 .withSuccessHandler(function (res) {
                     if (res && res.success) {
@@ -2342,6 +2375,13 @@
             qrModeEnabled = String(settings.qr_attendance_enabled || '0') === '1';
             var qrToggle = document.getElementById('qrAttendanceEnabled');
             if (qrToggle) qrToggle.checked = qrModeEnabled;
+
+            var overtimeEnabled = String(settings.enable_overtime || '0') === '1';
+            var overtimeToggle = document.getElementById('overtimeEnabled');
+            if (overtimeToggle) overtimeToggle.checked = overtimeEnabled;
+
+            var overtimeMinEl = document.getElementById('overtimeMinMinutes');
+            if (overtimeMinEl) overtimeMinEl.value = parseInt(settings.overtime_min_minutes, 10) || 0;
 
             renderShiftList();
             renderUserShiftOptions();
@@ -2409,6 +2449,9 @@
         }
 
         function saveWorkShiftSettings() {
+            var overtimeEnabledEl = document.getElementById('overtimeEnabled');
+            var overtimeMinEl = document.getElementById('overtimeMinMinutes');
+
             const payload = {
                 workStart: document.getElementById('workStart').value,
                 workEnd: document.getElementById('workEnd').value,
@@ -2416,6 +2459,8 @@
                 breakStart: document.getElementById('breakStart').value,
                 breakEnd: document.getElementById('breakEnd').value,
                 qrAttendanceEnabled: !!document.getElementById('qrAttendanceEnabled').checked,
+                enableOvertime: !!(overtimeEnabledEl && overtimeEnabledEl.checked),
+                overtimeMinMinutes: parseInt((overtimeMinEl && overtimeMinEl.value) || 0, 10) || 0,
                 shifts: (shiftData || []).filter(function (shift) {
                     return shift.in && shift.out;
                 }).map(function (shift, index) {
@@ -2436,6 +2481,20 @@
             }
 
             showToast('Menyimpan jam kerja & shift...');
+
+            var cachedBeforeSave = getCachedSettings();
+            setCachedSettings(Object.assign({}, cachedBeforeSave, {
+                work_start: payload.workStart,
+                work_end: payload.workEnd,
+                work_tolerance: payload.tolerance,
+                break_start: payload.breakStart,
+                break_end: payload.breakEnd,
+                shift_data: JSON.stringify(payload.shifts),
+                qr_attendance_enabled: payload.qrAttendanceEnabled ? '1' : '0',
+                enable_overtime: payload.enableOvertime ? '1' : '0',
+                overtime_min_minutes: payload.overtimeMinMinutes
+            }));
+
             google.script.run
                 .withSuccessHandler(function (res) {
                     if (res && res.success) {
