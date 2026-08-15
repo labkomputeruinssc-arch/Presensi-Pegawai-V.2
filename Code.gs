@@ -481,16 +481,29 @@ function updateOfficeSettings(lat, lng, radius) {
 
 function updateLetterheadSettings(payload) {
   try {
+    var currentSettings = getSettings() || {};
+    var logoUrl = String(payload.logoUrl || '').trim();
+
+    if (payload.logoFileData && payload.logoFileName) {
+      logoUrl = saveFileToDrive(payload.logoFileData, 'KopLogo_' + Date.now() + '_' + payload.logoFileName);
+    }
+
+    if (!logoUrl) {
+      logoUrl = String(currentSettings.kop_logo_url || '').trim();
+    }
+
+    logoUrl = normalizeDriveImageUrl(logoUrl);
+
     updateSettingsValues({
       kop_nama_instansi: payload.namaInstansi || '',
       kop_nama_unit: payload.namaUnit || '',
       kop_alamat: payload.alamat || '',
       kop_kota: payload.kota || '',
       kop_kontak: payload.kontak || '',
-      kop_logo_url: payload.logoUrl || ''
+      kop_logo_url: logoUrl
     });
 
-    return { success: true, message: "Identitas kop surat berhasil disimpan!" };
+    return { success: true, message: "Identitas kop surat berhasil disimpan!", logoUrl: logoUrl };
   } catch (e) {
     return { success: false, message: e.toString() };
   }
@@ -565,7 +578,7 @@ function getMonthlyAttendanceReport(month) {
         alamat: settings.kop_alamat || '',
         kota: settings.kop_kota || '',
         kontak: settings.kop_kontak || '',
-        logoUrl: settings.kop_logo_url || ''
+        logoUrl: resolveLogoForReport(settings.kop_logo_url || '')
       },
       office: {
         lat: settings.office_lat || '',
@@ -595,7 +608,61 @@ function saveFileToDrive(base64Data, fileName) {
   const file = folder.createFile(blob);
   
   file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
-  return file.getUrl();
+  return 'https://drive.google.com/uc?export=view&id=' + file.getId();
+}
+
+function normalizeDriveImageUrl(urlText) {
+  var url = String(urlText || '').trim();
+  if (!url) return '';
+
+  var idMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (!idMatch) {
+    idMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  }
+  if (!idMatch) {
+    idMatch = url.match(/\/uc\?.*id=([a-zA-Z0-9_-]+)/);
+  }
+
+  if (!idMatch || !idMatch[1]) return url;
+  return 'https://drive.google.com/uc?export=view&id=' + idMatch[1];
+}
+
+function extractDriveFileIdFromUrl(urlText) {
+  var url = String(urlText || '').trim();
+  if (!url) return '';
+
+  var idMatch = url.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+  if (!idMatch) {
+    idMatch = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  }
+  if (!idMatch) {
+    idMatch = url.match(/\/uc\?.*id=([a-zA-Z0-9_-]+)/);
+  }
+
+  return (idMatch && idMatch[1]) ? idMatch[1] : '';
+}
+
+function resolveLogoForReport(urlText) {
+  var normalized = normalizeDriveImageUrl(urlText);
+  if (!normalized) return '';
+
+  var fileId = extractDriveFileIdFromUrl(normalized);
+  if (!fileId) return normalized;
+
+  try {
+    var file = DriveApp.getFileById(fileId);
+    var blob = file.getBlob();
+    var contentType = String(blob.getContentType() || '');
+    if (contentType.indexOf('image/') !== 0) {
+      return normalized;
+    }
+
+    var bytes = blob.getBytes();
+    var b64 = Utilities.base64Encode(bytes);
+    return 'data:' + contentType + ';base64,' + b64;
+  } catch (e) {
+    return normalized;
+  }
 }
 
 function getSettings() {

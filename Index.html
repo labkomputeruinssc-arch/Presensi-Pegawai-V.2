@@ -265,6 +265,11 @@
                     </div>
                     <input type="text" id="kopLogoUrl" placeholder="URL Logo (opsional)"
                         class="w-full p-4 bg-gray-50 rounded-2xl outline-none ring-1 ring-gray-100 font-bold text-gray-700">
+                    <div>
+                        <label class="text-[10px] font-bold text-gray-400 uppercase ml-2 mb-1 block">Upload Logo ke Google Drive (opsional)</label>
+                        <input type="file" id="kopLogoFile" accept="image/*"
+                            class="w-full text-xs file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-amber-50 file:text-amber-600 hover:file:bg-amber-100 cursor-pointer">
+                    </div>
                 </div>
 
                 <div class="flex justify-end">
@@ -2298,6 +2303,9 @@
         }
 
         function saveLetterheadSettings() {
+            const logoFileInput = document.getElementById('kopLogoFile');
+            const logoFile = logoFileInput && logoFileInput.files ? logoFileInput.files[0] : null;
+
             const payload = {
                 namaInstansi: document.getElementById('kopNamaInstansi').value.trim(),
                 namaUnit: document.getElementById('kopNamaUnit').value.trim(),
@@ -2311,31 +2319,50 @@
                 return showToast('Isi minimal nama instansi, unit, atau alamat kop surat.');
             }
 
+            function submitLetterheadPayload(finalPayload) {
+                google.script.run
+                    .withSuccessHandler(function (res) {
+                        if (res && res.success) {
+                            var cachedBeforeSave = getCachedSettings();
+                            setCachedSettings(Object.assign({}, cachedBeforeSave, {
+                                kop_nama_instansi: finalPayload.namaInstansi,
+                                kop_nama_unit: finalPayload.namaUnit,
+                                kop_alamat: finalPayload.alamat,
+                                kop_kota: finalPayload.kota,
+                                kop_kontak: finalPayload.kontak,
+                                kop_logo_url: (res.logoUrl !== undefined && res.logoUrl !== null) ? res.logoUrl : finalPayload.logoUrl
+                            }));
+                            if (logoFileInput) logoFileInput.value = '';
+                            showToast(res.message);
+                            refreshData();
+                        } else {
+                            showToast(res && res.message ? res.message : 'Gagal menyimpan kop surat');
+                        }
+                    })
+                    .withFailureHandler(function () {
+                        showToast('Gagal menyimpan kop surat');
+                    })
+                    .updateLetterheadSettings(finalPayload);
+            }
+
+            if (logoFile) {
+                showToast('Mengupload logo ke Google Drive...');
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                    submitLetterheadPayload(Object.assign({}, payload, {
+                        logoFileName: logoFile.name,
+                        logoFileData: e.target.result
+                    }));
+                };
+                reader.onerror = function () {
+                    showToast('Gagal membaca file logo');
+                };
+                reader.readAsDataURL(logoFile);
+                return;
+            }
+
             showToast('Menyimpan identitas kop surat...');
-
-            var cachedBeforeSave = getCachedSettings();
-            setCachedSettings(Object.assign({}, cachedBeforeSave, {
-                kop_nama_instansi: payload.namaInstansi,
-                kop_nama_unit: payload.namaUnit,
-                kop_alamat: payload.alamat,
-                kop_kota: payload.kota,
-                kop_kontak: payload.kontak,
-                kop_logo_url: payload.logoUrl
-            }));
-
-            google.script.run
-                .withSuccessHandler(function (res) {
-                    if (res && res.success) {
-                        showToast(res.message);
-                        refreshData();
-                    } else {
-                        showToast(res && res.message ? res.message : 'Gagal menyimpan kop surat');
-                    }
-                })
-                .withFailureHandler(function () {
-                    showToast('Gagal menyimpan kop surat');
-                })
-                .updateLetterheadSettings(payload);
+            submitLetterheadPayload(payload);
         }
 
         function fillWorkShiftSettings(settings) {
