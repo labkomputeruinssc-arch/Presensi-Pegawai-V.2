@@ -164,14 +164,59 @@ function processAttendance(type, lat, lng, userId, selfieData, options) {
         }
         if (data[i][1] == userId && recordDate == today) {
           if (data[i][4] !== "") return { success: false, message: "Anda sudah absen keluar hari ini!" };
+
+          // Troubleshooting: fitur lembur/pulang cepat bisa dimatikan sementara via Settings[enable_overtime]=1/0.
+          var overtimeEnabled = String(settings.enable_overtime || '0') === '1';
+          var shiftName = String(data[i][12] || getUserAssignedShift(userId) || '').trim();
+          var checkoutMeta = overtimeEnabled
+            ? calculateCheckoutMeta(now, settings, shiftName)
+            : {
+              overtimeMinutes: 0,
+              overtimeLabel: '',
+              earlyLeaveMinutes: 0,
+              earlyLeaveLabel: ''
+            };
+          var baseStatus = stripCheckoutNotes(String(data[i][9] || 'Hadir'));
+          var statusNotes = [];
+          if (overtimeEnabled && checkoutMeta.overtimeMinutes > 0) {
+            statusNotes.push('Lembur ' + checkoutMeta.overtimeLabel);
+          }
+          if (overtimeEnabled && checkoutMeta.earlyLeaveMinutes > 0) {
+            statusNotes.push('Pulang cepat ' + checkoutMeta.earlyLeaveLabel);
+          }
+          var statusWithCheckoutNote = statusNotes.length
+            ? (baseStatus + ' | ' + statusNotes.join(' | '))
+            : baseStatus;
           
           sheet.getRange(i + 1, 5).setValue(now); // Jam Keluar
           sheet.getRange(i + 1, 8).setValue(lat); // Lat Out
           sheet.getRange(i + 1, 9).setValue(lng); // Lng Out
+          sheet.getRange(i + 1, 10).setValue(statusWithCheckoutNote); // Status hadir + catatan checkout
           sheet.getRange(i + 1, 12).setValue(photoUrl); // Foto Keluar di kolom terpisah
+          sheet.getRange(i + 1, 14).setValue(overtimeEnabled ? (checkoutMeta.overtimeMinutes || 0) : 0); // Menit lembur
+          sheet.getRange(i + 1, 15).setValue(overtimeEnabled ? (checkoutMeta.overtimeLabel || '') : ''); // Label lembur
+          sheet.getRange(i + 1, 16).setValue(overtimeEnabled ? (checkoutMeta.earlyLeaveMinutes || 0) : 0); // Menit pulang cepat
+          sheet.getRange(i + 1, 17).setValue(overtimeEnabled ? (checkoutMeta.earlyLeaveLabel || '') : ''); // Label pulang cepat
+
           var outMessage = 'Absen Keluar Berhasil!';
+          if (overtimeEnabled && checkoutMeta.overtimeMinutes > 0) {
+            outMessage += ' Lembur ' + checkoutMeta.overtimeLabel + '.';
+          }
+          if (overtimeEnabled && checkoutMeta.earlyLeaveMinutes > 0) {
+            outMessage += ' Pulang cepat ' + checkoutMeta.earlyLeaveLabel + '.';
+          }
           if (!requireSelfie) outMessage += ' (QR)';
-          return { success: true, message: outMessage, serverTime: now, serverDate: today, serverTs: nowDate.getTime() };
+          return {
+            success: true,
+            message: outMessage,
+            serverTime: now,
+            serverDate: today,
+            serverTs: nowDate.getTime(),
+            overtimeMinutes: checkoutMeta.overtimeMinutes || 0,
+            overtimeLabel: checkoutMeta.overtimeLabel || '',
+            earlyLeaveMinutes: checkoutMeta.earlyLeaveMinutes || 0,
+            earlyLeaveLabel: checkoutMeta.earlyLeaveLabel || ''
+          };
         }
       }
       return { success: false, message: "Anda belum melakukan absen masuk!" };
@@ -289,37 +334,122 @@ function deleteUser(id) {
  */
 function getDashboardData(userId, role) {
   try {
-    const att = getSheetData('Attendance');
-    const permits = getSheetData('Permits');
-    const users = getSheetData('Users');
+    const att = getSheetData('Attendance') || [];
+    const permits = getSheetData('Permits') || [];
+    const users = getSheetData('Users') || [];
     const settings = getSettings();
     const tz = getSS().getSpreadsheetTimeZone();
     const today = Utilities.formatDate(new Date(), tz, "yyyy-MM-dd");
 
+    var safeUsers = users.slice(1);
+    var safeAttendance = att.slice(1);
+    var safePermits = permits.slice(1);
+
+    // Batasi payload dashboard agar google.script.run tidak mengembalikan null saat data terlalu besar.
+    var dashboardAttendance = safeAttendance.slice(-300);
+    var allAttendanceRows = dashboardAttendance.map(function(r) {
+      try {
+        var row = normalizeAttendanceRow(Array.isArray(r) ? r : []);
+        var found = safeUsers.find(function(u) { return u && u[0] == row[1]; });
+        var userName = found ? found[1] : "Anonim";
+        var lat = row[5] || 0;
+        var lng = row[6] || 0;
+        var mapsUrl = 'https://www.google.com/maps?q=' + lat + ',' + lng;
+        return row.concat([mapsUrl, userName]);
+      } catch (innerErr) {
+        return ["", "", "", "", "", 0, 0, "", "", "Data absensi rusak", "", "", "", 'https://www.google.com/maps?q=0,0', 'Anonim'];
+      }
+    }).reverse();
+
     const res = {
       currentUserMode: getUserAttendanceMode(userId),
       stats: {
-        totalPegawai: users.length - 1,
-        absenHariIni: att.filter(r => r[2] == today).length,
-        izinPending: permits.filter(r => r[5] == "Menunggu").length
+        totalPegawai: safeUsers.length,
+        absenHariIni: safeAttendance.filter(function(r) { return r && r[2] == today; }).length,
+        izinPending: safePermits.filter(function(r) { return r && r[5] == "Menunggu"; }).length
       },
-      history: att.filter(r => r[1] == userId).slice(-10).reverse(),
-      userPermits: permits.filter(r => r[1] == userId).slice(-10).reverse(),
-      allPermits: permits.slice(1).reverse(),
-      allAttendance: att.slice(1).reverse().map(r => {
-        var row = normalizeAttendanceRow(r);
-        var found = users.find(u => u[0] == r[1]);
-        var userName = found ? found[1] : "Anonim";
-        var mapsUrl = 'https://www.google.com/maps?q=' + row[5] + ',' + row[6];
-        return row.concat([mapsUrl, userName]);
-      }),
-      allUsers: users.slice(1),
+      history: safeAttendance.filter(function(r) { return r && r[1] == userId; }).slice(-10).reverse(),
+      userPermits: safePermits.filter(function(r) { return r && r[1] == userId; }).slice(-10).reverse(),
+      allPermits: safePermits.slice().reverse(),
+      allAttendance: allAttendanceRows,
+      allUsers: safeUsers,
       settings: settings
     };
     return res;
   } catch (e) {
     return { error: e.toString() };
   }
+}
+
+function getHomeData(userId, role) {
+  try {
+    var settings = getSettings() || {};
+    var history = getRecentUserAttendanceRows_(userId, 10, 800);
+
+    return {
+      success: true,
+      currentUserMode: getUserAttendanceMode(userId),
+      history: history,
+      settings: settings
+    };
+  } catch (e) {
+    return { success: false, message: e.toString() };
+  }
+}
+
+function getHomeDataLite(userId) {
+  try {
+    var settings = getSettings() || {};
+    return {
+      success: true,
+      currentUserMode: getUserAttendanceMode(userId),
+      history: getRecentUserAttendanceRows_(userId, 8, 500),
+      settings: settings
+    };
+  } catch (e) {
+    return { success: false, message: e.toString() };
+  }
+}
+
+function getRecentUserAttendanceRows_(userId, limit, lookbackRows) {
+  var sheet = getSS().getSheetByName('Attendance');
+  if (!sheet) return [];
+
+  var maxItems = parseInt(limit, 10) || 10;
+  if (maxItems < 1) maxItems = 1;
+
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return [];
+
+  var rowLookback = parseInt(lookbackRows, 10) || 600;
+  if (rowLookback < 50) rowLookback = 50;
+
+  var startRow = Math.max(2, lastRow - rowLookback + 1);
+  var numRows = lastRow - startRow + 1;
+  var numCols = Math.max(sheet.getLastColumn(), 13);
+  var tz = getSS().getSpreadsheetTimeZone();
+  var values = sheet.getRange(startRow, 1, numRows, numCols).getValues();
+
+  var collected = [];
+  for (var i = values.length - 1; i >= 0; i--) {
+    var row = values[i];
+    if (String(row[1]) != String(userId)) continue;
+
+    var serialized = row.map(function(cell) {
+      if (cell instanceof Date) {
+        if (cell.getFullYear() === 1899) {
+          return Utilities.formatDate(cell, tz, 'HH:mm:ss');
+        }
+        return Utilities.formatDate(cell, tz, 'yyyy-MM-dd');
+      }
+      return cell;
+    });
+
+    collected.push(normalizeAttendanceRow(serialized));
+    if (collected.length >= maxItems) break;
+  }
+
+  return collected;
 }
 
 /** * PENGATURAN SISTEM
@@ -469,10 +599,38 @@ function saveFileToDrive(base64Data, fileName) {
 }
 
 function getSettings() {
-  const d = getSS().getSheetByName('Settings').getDataRange().getValues();
-  const s = {}; 
-  d.forEach(r => s[r[0]] = r[1]); 
-  return s;
+  var sheet = getSS().getSheetByName('Settings');
+  if (!sheet) return {};
+
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 1) return {};
+
+  // Ambil hanya kolom key-value yang terpakai agar endpoint ringan.
+  var data = sheet.getRange(1, 1, lastRow, 2).getValues();
+  var tz = getSS().getSpreadsheetTimeZone();
+  var settings = {};
+  data.forEach(function(row) {
+    var key = String(row[0] || '').trim().toLowerCase();
+    if (!key) return;
+
+    var value = row[1];
+    if (value instanceof Date) {
+      if (value.getFullYear() === 1899) {
+        value = Utilities.formatDate(value, tz, 'HH:mm:ss');
+      } else {
+        value = Utilities.formatDate(value, tz, 'yyyy-MM-dd');
+      }
+    }
+
+    settings[key] = value;
+  });
+
+  // Kompatibilitas typo lama di sheet: work_tolerace -> work_tolerance.
+  if ((settings.work_tolerance === undefined || settings.work_tolerance === '') && settings.work_tolerace !== undefined) {
+    settings.work_tolerance = settings.work_tolerace;
+  }
+
+  return settings;
 }
 
 function updateSettingsValues(entries) {
@@ -696,6 +854,152 @@ function getAttendanceLog() {
   }
 }
 
+function getAttendanceLogPaged(params) {
+  try {
+    params = params || {};
+    var page = parseInt(params.page, 10) || 1;
+    var pageSize = parseInt(params.pageSize, 10) || 30;
+    if (page < 1) page = 1;
+    if (pageSize < 1) pageSize = 30;
+    if (pageSize > 100) pageSize = 100;
+
+    var monthFilter = String(params.month || '').trim(); // yyyy-MM
+    var dateFilter = String(params.date || '').trim();   // yyyy-MM-dd
+    var shiftFilter = String(params.shift || '').trim().toLowerCase();
+
+    var att = getSheetData('Attendance');
+    var users = getSheetData('Users');
+
+    var userMap = {};
+    users.slice(1).forEach(function(u) {
+      userMap[String(u[0])] = u[1] || 'Anonim';
+    });
+
+    var filteredRows = att.slice(1).map(function(r) {
+      var row = normalizeAttendanceRow(r);
+      var status = String(row[9] || 'Hadir');
+      var shiftName = String(row[12] || extractShiftFromStatus(status) || '').trim();
+      return {
+        row: row,
+        date: String(row[2] || ''),
+        shift: shiftName,
+        shiftKey: shiftName.toLowerCase(),
+        userName: userMap[String(row[1])] || 'Anonim'
+      };
+    }).filter(function(item) {
+      if (!item.date) return false;
+      if (dateFilter && item.date !== dateFilter) return false;
+      if (!dateFilter && monthFilter && item.date.indexOf(monthFilter) !== 0) return false;
+      if (shiftFilter && item.shiftKey !== shiftFilter) return false;
+      return true;
+    });
+
+    var shiftCountMap = {};
+    filteredRows.forEach(function(item) {
+      if (!item.shift) return;
+      var key = item.shiftKey;
+      if (!shiftCountMap[key]) {
+        shiftCountMap[key] = { name: item.shift, count: 0 };
+      }
+      shiftCountMap[key].count += 1;
+    });
+
+    var shiftOptions = Object.keys(shiftCountMap).map(function(key) {
+      return shiftCountMap[key];
+    }).sort(function(a, b) {
+      return String(a.name).localeCompare(String(b.name));
+    });
+
+    filteredRows.reverse();
+    var total = filteredRows.length;
+    var totalPages = Math.max(1, Math.ceil(total / pageSize));
+    if (page > totalPages) page = totalPages;
+
+    var startIndex = (page - 1) * pageSize;
+    var endIndex = startIndex + pageSize;
+    var pageRows = filteredRows.slice(startIndex, endIndex).map(function(item) {
+      var row = item.row;
+      var mapsUrl = 'https://www.google.com/maps?q=' + (row[5] || 0) + ',' + (row[6] || 0);
+      return row.concat([mapsUrl, item.userName]);
+    });
+
+    return {
+      success: true,
+      rows: pageRows,
+      total: total,
+      page: page,
+      pageSize: pageSize,
+      totalPages: totalPages,
+      shiftOptions: shiftOptions
+    };
+  } catch (e) {
+    return { success: false, message: e.toString(), rows: [], total: 0, page: 1, pageSize: 30, totalPages: 1, shiftOptions: [] };
+  }
+}
+
+function getPermitsPaged(params) {
+  try {
+    params = params || {};
+    var page = parseInt(params.page, 10) || 1;
+    var pageSize = parseInt(params.pageSize, 10) || 6;
+    var monthFilter = String(params.month || '').trim(); // yyyy-MM
+
+    if (page < 1) page = 1;
+    if (pageSize < 1) pageSize = 6;
+    if (pageSize > 100) pageSize = 100;
+
+    var permits = getSheetData('Permits') || [];
+    var users = getSheetData('Users') || [];
+
+    var userMap = {};
+    users.slice(1).forEach(function(u) {
+      userMap[String(u[0])] = u[1] || 'Anonim';
+    });
+
+    var filtered = permits.slice(1).filter(function(row) {
+      var dateText = String((row && row[2]) || '');
+      if (!monthFilter) return true;
+      return dateText.indexOf(monthFilter) === 0;
+    });
+
+    filtered.reverse();
+
+    var total = filtered.length;
+    var pendingCount = filtered.filter(function(row) { return row && row[5] === 'Menunggu'; }).length;
+    var processedCount = total - pendingCount;
+    var totalPages = Math.max(1, Math.ceil(total / pageSize));
+    if (page > totalPages) page = totalPages;
+
+    var startIndex = (page - 1) * pageSize;
+    var rows = filtered.slice(startIndex, startIndex + pageSize);
+
+    return {
+      success: true,
+      rows: rows,
+      userMap: userMap,
+      total: total,
+      pendingCount: pendingCount,
+      processedCount: processedCount,
+      page: page,
+      pageSize: pageSize,
+      totalPages: totalPages
+    };
+  } catch (e) {
+    return {
+      success: false,
+      message: e.toString(),
+      rows: [],
+      userMap: {},
+      total: 0,
+      pendingCount: 0,
+      processedCount: 0,
+      page: 1,
+      pageSize: 6,
+      totalPages: 1
+    };
+  }
+}
+
 function getUserAssignedShift(userId) {
   var users = getSheetData('Users');
   for (var i = 1; i < users.length; i++) {
@@ -711,13 +1015,153 @@ function normalizeAttendanceRow(row) {
   if (!cloned[12]) {
     cloned[12] = extractShiftFromStatus(cloned[9]);
   }
+  if (cloned[13] === undefined || cloned[13] === '') {
+    var parsedOvertime = extractOvertimeFromStatus(cloned[9]);
+    cloned[13] = parsedOvertime.minutes;
+    if (cloned[14] === undefined || cloned[14] === '') {
+      cloned[14] = parsedOvertime.label;
+    }
+  }
+  if (cloned[15] === undefined || cloned[15] === '') {
+    var parsedEarlyLeave = extractEarlyLeaveFromStatus(cloned[9]);
+    cloned[15] = parsedEarlyLeave.minutes;
+    if (cloned[16] === undefined || cloned[16] === '') {
+      cloned[16] = parsedEarlyLeave.label;
+    }
+  }
   return cloned;
 }
 
 function extractShiftFromStatus(status) {
   var text = String(status || '');
-  var match = text.match(/\(([^)]+)\)\s*$/);
+  var match = text.match(/\(([^)]+)\)/);
   return match ? String(match[1]).trim() : '';
+}
+
+function extractOvertimeFromStatus(status) {
+  var text = String(status || '');
+  var result = { minutes: 0, label: '' };
+  var matchJam = text.match(/lembur\s+(\d+)\s*jam(?:\s+(\d+)\s*menit)?/i);
+  if (matchJam) {
+    var jam = parseInt(matchJam[1], 10) || 0;
+    var menit = parseInt(matchJam[2], 10) || 0;
+    var total = (jam * 60) + menit;
+    result.minutes = total;
+    result.label = formatMinutesAsDuration(total);
+    return result;
+  }
+
+  var matchMenit = text.match(/lembur\s+(\d+)\s*menit/i);
+  if (matchMenit) {
+    var onlyMin = parseInt(matchMenit[1], 10) || 0;
+    result.minutes = onlyMin;
+    result.label = formatMinutesAsDuration(onlyMin);
+  }
+
+  return result;
+}
+
+function extractEarlyLeaveFromStatus(status) {
+  var text = String(status || '');
+  var result = { minutes: 0, label: '' };
+  var matchJam = text.match(/pulang\s+cepat\s+(\d+)\s*jam(?:\s+(\d+)\s*menit)?/i);
+  if (matchJam) {
+    var jam = parseInt(matchJam[1], 10) || 0;
+    var menit = parseInt(matchJam[2], 10) || 0;
+    var total = (jam * 60) + menit;
+    result.minutes = total;
+    result.label = formatMinutesAsDuration(total);
+    return result;
+  }
+
+  var matchMenit = text.match(/pulang\s+cepat\s+(\d+)\s*menit/i);
+  if (matchMenit) {
+    var onlyMin = parseInt(matchMenit[1], 10) || 0;
+    result.minutes = onlyMin;
+    result.label = formatMinutesAsDuration(onlyMin);
+  }
+
+  return result;
+}
+
+function calculateCheckoutMeta(nowTime, settings, shiftName) {
+  var shifts = [];
+  if (settings && settings.shift_data) {
+    try {
+      shifts = sanitizeShiftData(JSON.parse(settings.shift_data) || []);
+    } catch (e) {
+      shifts = [];
+    }
+  }
+
+  if (!shifts.length && settings && settings.work_start && settings.work_end) {
+    shifts = sanitizeShiftData([{
+      name: 'Shift Utama',
+      in: settings.work_start,
+      out: settings.work_end,
+      tolerance: parseInt(settings.work_tolerance, 10) || 0
+    }]);
+  }
+
+  if (!shifts.length) {
+    return {
+      overtimeMinutes: 0,
+      overtimeLabel: '',
+      earlyLeaveMinutes: 0,
+      earlyLeaveLabel: ''
+    };
+  }
+
+  var selectedShift = null;
+  if (shiftName) {
+    var normalized = String(shiftName).trim().toLowerCase();
+    selectedShift = shifts.find(function(shift) {
+      return String(shift.name || '').trim().toLowerCase() === normalized;
+    }) || null;
+  }
+
+  if (!selectedShift) {
+    selectedShift = shifts[0];
+  }
+
+  var nowMinutes = parseTimeToMinutes(nowTime);
+  var outMinutes = parseTimeToMinutes(selectedShift.out);
+  var signedDiff = ((nowMinutes - outMinutes + 720) % 1440) - 720;
+  var overtimeMinutes = signedDiff > 0 ? signedDiff : 0;
+  var earlyLeaveMinutes = signedDiff < 0 ? Math.abs(signedDiff) : 0;
+
+  // Bisa disimpan di Settings sebagai overtime_min_minutes (opsional)
+  var minOvertime = parseInt(settings && settings.overtime_min_minutes, 10) || 0;
+  if (overtimeMinutes < minOvertime) overtimeMinutes = 0;
+
+  // Bisa disimpan di Settings sebagai early_leave_min_minutes (opsional)
+  var minEarlyLeave = parseInt(settings && settings.early_leave_min_minutes, 10) || 0;
+  if (earlyLeaveMinutes < minEarlyLeave) earlyLeaveMinutes = 0;
+
+  return {
+    overtimeMinutes: overtimeMinutes,
+    overtimeLabel: formatMinutesAsDuration(overtimeMinutes),
+    earlyLeaveMinutes: earlyLeaveMinutes,
+    earlyLeaveLabel: formatMinutesAsDuration(earlyLeaveMinutes)
+  };
+}
+
+function stripCheckoutNotes(statusText) {
+  return String(statusText || '')
+    .replace(/\s*\|\s*Lembur\s+.*$/i, '')
+    .replace(/\s*\|\s*Pulang\s+cepat\s+.*$/i, '')
+    .trim();
+}
+
+function formatMinutesAsDuration(totalMinutes) {
+  var total = parseInt(totalMinutes, 10) || 0;
+  if (total <= 0) return '';
+
+  var jam = Math.floor(total / 60);
+  var menit = total % 60;
+  if (jam > 0 && menit > 0) return jam + ' jam ' + menit + ' menit';
+  if (jam > 0) return jam + ' jam';
+  return menit + ' menit';
 }
 
 function getSheetData(n) { 
@@ -872,4 +1316,95 @@ function isAdminUser(userId) {
     }
   }
   return false;
+}
+
+function countTodayAttendance_() {
+  var sheet = getSS().getSheetByName('Attendance');
+  if (!sheet) return 0;
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 0;
+
+  var tz = getSS().getSpreadsheetTimeZone();
+  var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var values = sheet.getRange(2, 3, lastRow - 1, 1).getValues();
+  var count = 0;
+
+  for (var i = 0; i < values.length; i++) {
+    var cell = values[i][0];
+    var dateText = cell instanceof Date
+      ? Utilities.formatDate(cell, tz, 'yyyy-MM-dd')
+      : String(cell || '');
+    if (dateText === today) count++;
+  }
+
+  return count;
+}
+
+function countPendingPermits_() {
+  var sheet = getSS().getSheetByName('Permits');
+  if (!sheet) return 0;
+  var lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 0;
+
+  var values = sheet.getRange(2, 6, lastRow - 1, 1).getValues();
+  var count = 0;
+  for (var i = 0; i < values.length; i++) {
+    if (String(values[i][0] || '') === 'Menunggu') count++;
+  }
+  return count;
+}
+
+function getSettingsPanelData() {
+  try {
+    var settings = getSettings() || {};
+    var users = getSheetData('Users') || [];
+    var allUsers = users.slice(1);
+
+    return {
+      success: true,
+      settings: settings,
+      allUsers: allUsers,
+      allPermits: [],
+      stats: {
+        totalPegawai: allUsers.length,
+        absenHariIni: countTodayAttendance_(),
+        izinPending: countPendingPermits_()
+      }
+    };
+  } catch (e) {
+    return { success: false, message: e.toString() };
+  }
+}
+
+function getAdminPanelData() {
+  try {
+    var users = getSheetData('Users') || [];
+    var permits = getSheetData('Permits') || [];
+    var attendance = getSheetData('Attendance') || [];
+    var settings = getSettings() || {};
+    var tz = getSS().getSpreadsheetTimeZone();
+    var today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+
+    var allUsers = users.slice(1);
+    var allPermits = permits.slice(1).reverse();
+    var allAttendance = attendance.slice(1);
+
+    return {
+      success: true,
+      settings: settings,
+      allUsers: allUsers,
+      allPermits: [],
+      stats: {
+        totalPegawai: allUsers.length,
+        absenHariIni: allAttendance.filter(function(row) {
+          return row && row[2] == today;
+        }).length,
+        izinPending: allPermits.filter(function(row) {
+          return row && row[5] === 'Menunggu';
+        }).length
+      }
+    };
+  } catch (e) {
+    return { success: false, message: e.toString() };
+  }
 }

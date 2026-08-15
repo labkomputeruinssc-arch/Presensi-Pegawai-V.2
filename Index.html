@@ -446,6 +446,11 @@
                         </tbody>
                     </table>
                 </div>
+                <div class="px-4 pt-4 flex items-center justify-between gap-3">
+                    <button id="logPrevBtn" onclick="changeLogPage(-1)" class="px-4 py-2 rounded-xl bg-gray-100 text-gray-500 text-[10px] font-black uppercase disabled:opacity-50 disabled:cursor-not-allowed">Prev</button>
+                    <span id="logPageInfo" class="text-[10px] font-black text-gray-500 uppercase">Page 1 / 1</span>
+                    <button id="logNextBtn" onclick="changeLogPage(1)" class="px-4 py-2 rounded-xl bg-indigo-50 text-indigo-600 text-[10px] font-black uppercase disabled:opacity-50 disabled:cursor-not-allowed">Next</button>
+                </div>
             </div>
         </main>
 
@@ -629,6 +634,7 @@
         let permitUsersCache = [];
         let permitPage = 1;
         const permitPageSize = 3;
+        let permitTotalPages = 1;
         let selectedOfficeIndex = 0;
         let shiftData = [];
         let qrModeEnabled = false;
@@ -638,6 +644,10 @@
         let adminQrExpiryTs = 0;
         let adminQrCountdownTimer = null;
         let adminQrAutoRefreshTimer = null;
+        let adminLiteInFlight = false;
+        let adminLiteLastTs = 0;
+        const ADMIN_LITE_MIN_INTERVAL_MS = 1200;
+        const SETTINGS_CACHE_KEY = 'presensi_settings_cache_v3';
 
         // Peta Admin
         let adminMap, adminMarker, adminCircle;
@@ -684,6 +694,9 @@
             // Beri waktu browser merender container utama
             setTimeout(() => {
                 refreshData();
+                if (user.role === 'admin') {
+                    refreshAdminPanelsLite();
+                }
                 window.dispatchEvent(new Event('resize'));
             }, 800);
 
@@ -770,6 +783,25 @@
             return nearest;
         }
 
+        function getCachedSettings() {
+            try {
+                const raw = localStorage.getItem(SETTINGS_CACHE_KEY);
+                if (!raw) return {};
+                const parsed = JSON.parse(raw);
+                return (parsed && typeof parsed === 'object') ? parsed : {};
+            } catch (e) {
+                return {};
+            }
+        }
+
+        function setCachedSettings(settings) {
+            try {
+                if (!settings || typeof settings !== 'object') return;
+                if (!Object.keys(settings).length) return;
+                localStorage.setItem(SETTINGS_CACHE_KEY, JSON.stringify(settings));
+            } catch (e) { }
+        }
+
         function switchTab(id) {
             document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
             document.getElementById('tab-' + id).classList.add('active');
@@ -783,6 +815,7 @@
             setTimeout(() => {
                 window.dispatchEvent(new Event('resize'));
                 if (id === 'setting') {
+                    refreshAdminPanelsLite();
                     initAdminMap(office.lat, office.lng, office.rad);
                 } else if (id === 'home') {
                     if (userMap) {
@@ -796,9 +829,287 @@
                 } else if (id === 'log') {
                     loadAttendanceLog();
                 } else if (id === 'permit') {
-                    refreshData();
+                    loadPermitPage(1);
                 }
             }, 500);
+        }
+
+        function refreshAdminPanelsLite() {
+            if (!user || user.role !== 'admin') return;
+            var nowTs = Date.now();
+            if (adminLiteInFlight) return;
+            if (nowTs - adminLiteLastTs < ADMIN_LITE_MIN_INTERVAL_MS) return;
+            adminLiteInFlight = true;
+            adminLiteLastTs = nowTs;
+
+            var onSuccess = function (res) {
+                    adminLiteInFlight = false;
+                    if (!res || res.success === false) {
+                        showToast((res && res.message) ? res.message : 'Gagal memuat data Setting/Izin');
+                        return;
+                    }
+
+                    var s = res.settings || {};
+                    if (s && Object.keys(s).length) {
+                        setCachedSettings(s);
+                    } else {
+                        s = getCachedSettings();
+                    }
+
+                    let rawOffice = {
+                        lat: s.office_lat || s.officeLat || s.lat,
+                        lng: s.office_lng || s.officeLng || s.lng,
+                        rad: s.radius || s.rad
+                    };
+                    if (s.office_points) {
+                        try {
+                            rawOffice = { points: JSON.parse(s.office_points || '[]') };
+                        } catch (e) {
+                            console.warn('⚠️ office_points invalid JSON (lite), fallback ke office_lat/lng:', s.office_points);
+                        }
+                    }
+
+                    if ((rawOffice.points && rawOffice.points.length) || (rawOffice.lat && rawOffice.lng)) {
+                        office = normalizeOfficeData(rawOffice);
+                        syncSelectedOfficeState();
+                        localStorage.setItem('presensi_office_v3', JSON.stringify(office));
+                        renderOfficePointList();
+                    }
+
+                    fillLetterheadSettings(s);
+                    fillWorkShiftSettings(s);
+
+                    if (res.stats) {
+                        document.getElementById('statTotal').innerText = res.stats.totalPegawai || 0;
+                        document.getElementById('statHadir').innerText = res.stats.absenHariIni || 0;
+                        document.getElementById('statTotal2').innerText = res.stats.totalPegawai || 0;
+                        document.getElementById('statHadir2').innerText = res.stats.absenHariIni || 0;
+                    }
+
+                    permitUsersCache = res.allUsers || permitUsersCache;
+
+                    if (document.getElementById('tab-permit').classList.contains('active')) {
+                        loadPermitPage(permitPage || 1);
+                    }
+                };
+
+            var onFailure = function () {
+                adminLiteInFlight = false;
+                showToast('Gagal memuat data Setting/Izin');
+            };
+
+            requestAdminPanelDataLite(onSuccess, onFailure);
+        }
+
+        function isMissingServerFunctionError(err, functionName) {
+            var msg = String((err && err.message) ? err.message : (err || '')).toLowerCase();
+            var target = String(functionName || '').toLowerCase();
+            var missingByType = msg.indexOf('not a function') >= 0;
+            var missingByServer = msg.indexOf('script function not found') >= 0;
+            var missing = missingByType || missingByServer;
+            return missing && (!target || msg.indexOf(target) >= 0);
+        }
+
+        function requestHomeData(onSuccess, onFailure) {
+            var successCb = typeof onSuccess === 'function' ? onSuccess : function () { };
+            var failureCb = typeof onFailure === 'function' ? onFailure : function () { };
+
+            function buildLocalHomeFallback() {
+                return {
+                    success: true,
+                    currentUserMode: (user && user.attendanceMode) ? String(user.attendanceMode).toLowerCase() : 'normal',
+                    history: [],
+                    settings: getCachedSettings()
+                };
+            }
+
+            function fallbackToHomeLite() {
+                google.script.run
+                    .withSuccessHandler(function (res) {
+                        if (res == null) {
+                            fallbackToLegacyDashboard();
+                            return;
+                        }
+                        successCb(res);
+                    })
+                    .withFailureHandler(function (err) {
+                        if (isMissingServerFunctionError(err, 'getHomeDataLite')) {
+                            fallbackToLegacyDashboard();
+                            return;
+                        }
+                        failureCb(err);
+                    })
+                    .getHomeDataLite(user.id);
+            }
+
+            function fallbackToLegacyDashboard() {
+                google.script.run
+                    .withSuccessHandler(function (res) {
+                        if (res == null) {
+                            successCb(buildLocalHomeFallback());
+                            return;
+                        }
+                        successCb(res);
+                    })
+                    .withFailureHandler(function () {
+                        successCb(buildLocalHomeFallback());
+                    })
+                    .getDashboardData(user.id, user.role);
+            }
+
+            try {
+                var runner = google.script.run
+                    .withSuccessHandler(function (res) {
+                        if (res == null) {
+                            // Kadang GAS mengembalikan null; coba endpoint home-lite dulu.
+                            fallbackToHomeLite();
+                            return;
+                        }
+                        successCb(res);
+                    })
+                    .withFailureHandler(function (err) {
+                        if (isMissingServerFunctionError(err, 'getHomeData')) {
+                            fallbackToHomeLite();
+                            return;
+                        }
+                        failureCb(err);
+                    });
+
+                if (typeof runner.getHomeData === 'function') {
+                    runner.getHomeData(user.id, user.role);
+                } else {
+                    fallbackToHomeLite();
+                }
+            } catch (e) {
+                if (isMissingServerFunctionError(e, 'getHomeData')) {
+                    fallbackToHomeLite();
+                } else {
+                    failureCb(e);
+                }
+            }
+        }
+
+        function requestAdminPanelDataLite(onSuccess, onFailure) {
+            var successCb = typeof onSuccess === 'function' ? onSuccess : function () { };
+            var failureCb = typeof onFailure === 'function' ? onFailure : function () { };
+
+            function buildLocalAdminFallback() {
+                return {
+                    success: true,
+                    settings: {},
+                    allUsers: [],
+                    allPermits: [],
+                    stats: {
+                        totalPegawai: 0,
+                        absenHariIni: 0,
+                        izinPending: 0
+                    }
+                };
+            }
+
+            function fallbackToLocalLiteData() {
+                google.script.run
+                    .withSuccessHandler(function (users) {
+                        var safeUsers = Array.isArray(users) ? users : [];
+                        google.script.run
+                            .withSuccessHandler(function (loc) {
+                                var payload = buildLocalAdminFallback();
+                                payload.allUsers = safeUsers;
+                                payload.stats.totalPegawai = safeUsers.length;
+
+                                if (loc && !loc.error) {
+                                    payload.settings = {
+                                        office_lat: loc.lat || '',
+                                        office_lng: loc.lng || '',
+                                        radius: loc.rad || 100,
+                                        office_points: JSON.stringify(loc.points || [])
+                                    };
+                                }
+                                successCb(payload);
+                            })
+                            .withFailureHandler(function () {
+                                var payload = buildLocalAdminFallback();
+                                payload.allUsers = safeUsers;
+                                payload.stats.totalPegawai = safeUsers.length;
+                                successCb(payload);
+                            })
+                            .getOfficeLocation();
+                    })
+                    .withFailureHandler(function () {
+                        successCb(buildLocalAdminFallback());
+                    })
+                    .getUsers();
+            }
+
+            function fallbackToLegacyDashboard() {
+                google.script.run
+                    .withSuccessHandler(function (res) {
+                        if (!res) {
+                            fallbackToLocalLiteData();
+                            return;
+                        }
+                        successCb({
+                            success: true,
+                            settings: res.settings || {},
+                            allUsers: res.allUsers || [],
+                            allPermits: res.allPermits || [],
+                            stats: res.stats || {}
+                        });
+                    })
+                    .withFailureHandler(function () {
+                        fallbackToLocalLiteData();
+                    })
+                    .getDashboardData(user.id, user.role);
+            }
+
+            function fallbackToAdminPanelData() {
+                google.script.run
+                    .withSuccessHandler(function (res) {
+                        if (res == null) {
+                            fallbackToLegacyDashboard();
+                            return;
+                        }
+                        successCb(res);
+                    })
+                    .withFailureHandler(function (err) {
+                        if (isMissingServerFunctionError(err, 'getAdminPanelData')) {
+                            fallbackToLegacyDashboard();
+                            return;
+                        }
+                        fallbackToLocalLiteData();
+                    })
+                    .getAdminPanelData();
+            }
+
+            try {
+                var runner = google.script.run
+                    .withSuccessHandler(function (res) {
+                        if (res == null) {
+                            fallbackToAdminPanelData();
+                            return;
+                        }
+                        successCb(res);
+                    })
+                    .withFailureHandler(function (err) {
+                        if (isMissingServerFunctionError(err, 'getSettingsPanelData')) {
+                            fallbackToAdminPanelData();
+                            return;
+                        }
+                        fallbackToLocalLiteData();
+                    });
+
+                if (typeof runner.getSettingsPanelData === 'function') {
+                    runner.getSettingsPanelData();
+                } else {
+                    fallbackToAdminPanelData();
+                }
+            } catch (e) {
+                if (isMissingServerFunctionError(e, 'getSettingsPanelData')) {
+                    fallbackToAdminPanelData();
+                } else {
+                    fallbackToLocalLiteData();
+                }
+            }
         }
 
         /** Load data pegawai langsung dari backend */
@@ -837,29 +1148,59 @@
             }
         }
 
-        var allLogData = []; // Untuk filter lokal
+        var allLogData = [];
+        var logPage = 1;
+        var logTotalPages = 1;
+        var logPageSize = 30;
+        var logTotalRows = 0;
 
         /** Load log absensi langsung dari backend */
-        function loadAttendanceLog() {
+        function loadAttendanceLog(page) {
+            if (page === undefined || page === null) page = 1;
+            logPage = Math.max(1, parseInt(page, 10) || 1);
+
+            var monthVal = (document.getElementById('filterBulan') || {}).value || '';
+            var dateVal = (document.getElementById('filterTanggal') || {}).value || '';
+            var selectedShift = (document.getElementById('filterShift') || {}).value || '';
+
             try {
                 document.getElementById('adminAbsenceLog').innerHTML = '<tr><td colspan="7" class="py-8 text-center text-gray-400 text-xs"><i class="fas fa-spinner fa-spin mr-2"></i> Memuat data...</td></tr>';
                 google.script.run
-                    .withSuccessHandler(function (data) {
-                        allLogData = data || [];
-                        populateShiftFilterOptions(allLogData);
-                        renderLogTable(allLogData);
+                    .withSuccessHandler(function (res) {
+                        if (!res || res.success === false) {
+                            document.getElementById('adminAbsenceLog').innerHTML = '<tr><td colspan="7" class="py-8 text-center text-red-400 text-xs">Gagal memuat log absensi</td></tr>';
+                            updateLogPagination(1, 1, 0, 0);
+                            return;
+                        }
+
+                        allLogData = res.rows || [];
+                        logPage = res.page || 1;
+                        logTotalPages = res.totalPages || 1;
+                        logTotalRows = res.total || 0;
+
+                        populateShiftFilterOptionsFromServer(res.shiftOptions || [], selectedShift);
+                        renderLogTable(allLogData, logTotalRows);
+                        updateLogPagination(logPage, logTotalPages, allLogData.length, logTotalRows);
                     })
                     .withFailureHandler(function (err) {
                         document.getElementById('adminAbsenceLog').innerHTML = '<tr><td colspan="7" class="py-8 text-center text-red-400 text-xs">Gagal memuat log absensi</td></tr>';
+                        updateLogPagination(1, 1, 0, 0);
                     })
-                    .getAttendanceLog();
+                    .getAttendanceLogPaged({
+                        page: logPage,
+                        pageSize: logPageSize,
+                        month: monthVal,
+                        date: dateVal,
+                        shift: selectedShift
+                    });
             } catch (e) {
                 console.warn('getAttendanceLog error:', e);
             }
         }
 
-        function renderLogTable(data) {
-            document.getElementById('logCount').innerText = 'Total: ' + data.length + ' data';
+        function renderLogTable(data, totalRows) {
+            var total = parseInt(totalRows, 10) || 0;
+            document.getElementById('logCount').innerText = 'Menampilkan: ' + data.length + ' / Total: ' + total + ' data';
             if (!data.length) {
                 document.getElementById('adminAbsenceLog').innerHTML = '<tr><td colspan="7" class="py-8 text-center text-gray-400 text-xs">Belum ada riwayat absensi</td></tr>';
                 return;
@@ -894,89 +1235,54 @@
         }
 
         function applyLogFilter() {
-            var filterBulan = document.getElementById('filterBulan').value; // format: "YYYY-MM"
-            var filterTanggal = document.getElementById('filterTanggal').value; // format: "YYYY-MM-DD"
-            var filterShift = document.getElementById('filterShift').value;
-
-            var filtered = allLogData.filter(function (a) {
-                var tgl = a[2]; // ex: "2026-05-15"
-                var status = a[9] || 'Hadir';
-                var shiftName = a[12] || extractShiftName(status) || '';
-                if (!tgl) return false;
-
-                if (filterTanggal) {
-                    if (tgl !== filterTanggal) return false;
-                } else if (filterBulan) {
-                    if (!tgl.startsWith(filterBulan)) return false;
-                }
-
-                if (filterShift) {
-                    return String(shiftName).toLowerCase() === String(filterShift).toLowerCase();
-                }
-
-                return true;
-            });
-
-            renderLogTable(filtered);
+            loadAttendanceLog(1);
         }
 
         function resetLogFilter() {
             document.getElementById('filterBulan').value = '';
             document.getElementById('filterTanggal').value = '';
             document.getElementById('filterShift').value = '';
-            renderLogTable(allLogData);
+            loadAttendanceLog(1);
         }
 
-        function populateShiftFilterOptions(data) {
+        function populateShiftFilterOptionsFromServer(options, selectedValue) {
             var shiftSelect = document.getElementById('filterShift');
             if (!shiftSelect) return;
 
-            var shiftMap = {};
-            var shiftCountMap = {};
-            (data || []).forEach(function (row) {
-                var status = row[9] || 'Hadir';
-                var shiftName = row[12] || extractShiftName(status) || '';
-                if (!shiftName) return;
-                var normalizedName = String(shiftName).trim();
-                var key = normalizedName.toLowerCase();
-                shiftMap[key] = normalizedName;
-                shiftCountMap[key] = (shiftCountMap[key] || 0) + 1;
-            });
-
-            var selected = shiftSelect.value || '';
-            var orderedNames = [];
-
-            // Prioritaskan urutan shift dari menu Setting
-            (shiftData || []).forEach(function (shift) {
-                var name = String((shift && shift.name) || '').trim();
-                if (!name) return;
-                var key = name.toLowerCase();
-                if (shiftMap[key] && orderedNames.indexOf(shiftMap[key]) === -1) {
-                    orderedNames.push(shiftMap[key]);
-                }
-            });
-
-            // Tambahkan shift lain yang mungkin ada di data lama/log
-            Object.keys(shiftMap).forEach(function (key) {
-                if (orderedNames.indexOf(shiftMap[key]) === -1) {
-                    orderedNames.push(shiftMap[key]);
-                }
-            });
-
+            var selected = selectedValue || shiftSelect.value || '';
             shiftSelect.innerHTML = ['<option value="">Semua Shift</option>']
-                .concat(orderedNames.map(function (name) {
-                    var key = String(name).toLowerCase();
-                    var count = shiftCountMap[key] || 0;
+                .concat((options || []).map(function (opt) {
+                    var name = String((opt && opt.name) || '').trim();
+                    var count = parseInt(opt && opt.count, 10) || 0;
+                    if (!name) return '';
                     return '<option value="' + name + '">' + name + ' (' + count + ')</option>';
                 }))
+                .filter(function (x) { return x; })
                 .join('');
 
             if (selected) {
-                var selectedKey = String(selected).toLowerCase();
-                if (shiftMap[selectedKey]) {
-                    shiftSelect.value = shiftMap[selectedKey];
-                }
+                shiftSelect.value = selected;
             }
+        }
+
+        function updateLogPagination(page, totalPages, shownCount, totalCount) {
+            var pageInfo = document.getElementById('logPageInfo');
+            var prevBtn = document.getElementById('logPrevBtn');
+            var nextBtn = document.getElementById('logNextBtn');
+            if (!pageInfo || !prevBtn || !nextBtn) return;
+
+            var currentPage = Math.max(1, parseInt(page, 10) || 1);
+            var maxPages = Math.max(1, parseInt(totalPages, 10) || 1);
+            pageInfo.innerText = 'Page ' + currentPage + ' / ' + maxPages;
+            prevBtn.disabled = currentPage <= 1;
+            nextBtn.disabled = currentPage >= maxPages;
+        }
+
+        function changeLogPage(direction) {
+            var nextPage = (parseInt(logPage, 10) || 1) + direction;
+            if (nextPage < 1) nextPage = 1;
+            if (nextPage > (parseInt(logTotalPages, 10) || 1)) nextPage = parseInt(logTotalPages, 10) || 1;
+            loadAttendanceLog(nextPage);
         }
 
         function exportMonthlyAttendance() {
@@ -1179,6 +1485,7 @@
 
         /** KAMERA & SELFIE */
         let cameraPopup = null;
+        let qrScannerPopup = null;
 
         window.addEventListener('message', function (event) {
             if (cameraPopup && event.source !== cameraPopup) return;
@@ -1196,6 +1503,28 @@
 
             if (event.data.type === 'cancel') {
                 showToast('Pengambilan foto dibatalkan.');
+            }
+        });
+
+        window.addEventListener('message', function (event) {
+            if (qrScannerPopup && event.source !== qrScannerPopup) return;
+            if (!event.data || event.data.source !== 'presensi-qr-scanner') return;
+
+            if (event.data.type === 'scanned' && event.data.token) {
+                qrSubmitting = true;
+                sendAttendanceByQrToken(event.data.token);
+                return;
+            }
+
+            if (event.data.type === 'error') {
+                showToast(event.data.message || 'Scanner QR gagal dibuka.');
+                qrSubmitting = false;
+                return;
+            }
+
+            if (event.data.type === 'cancel') {
+                showToast('Scan QR dibatalkan.');
+                qrSubmitting = false;
             }
         });
 
@@ -1345,6 +1674,160 @@
             cameraPopup.focus();
         }
 
+        function getQrScannerPopupHtml() {
+            return `<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <title>Scanner QR Presensi</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: #020617;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+        }
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px 16px;
+            background: rgba(15, 23, 42, 0.95);
+        }
+        .title {
+            font-size: 14px;
+            font-weight: 700;
+        }
+        .status {
+            padding: 10px 16px;
+            text-align: center;
+            font-size: 12px;
+            background: rgba(15, 23, 42, 0.95);
+            color: #cbd5e1;
+        }
+        #qrPopupReader {
+            width: 100%;
+            flex: 1;
+            background: #000;
+        }
+        .actions {
+            padding: 14px 16px;
+            background: rgba(15, 23, 42, 0.95);
+        }
+        button {
+            width: 100%;
+            border: 0;
+            border-radius: 999px;
+            padding: 12px 14px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            background: #334155;
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <div class="title">Scanner QR Presensi</div>
+        <button style="width:auto;padding:8px 12px;" onclick="cancelScan()">Tutup</button>
+    </div>
+    <div id="status" class="status">Menyiapkan kamera...</div>
+    <div id="qrPopupReader"></div>
+    <div class="actions">
+        <button onclick="cancelScan()">Batal</button>
+    </div>
+
+    <script src="https://unpkg.com/html5-qrcode" type="text/javascript"><\/script>
+    <script>
+        let reader = null;
+        let done = false;
+        const statusEl = document.getElementById('status');
+
+        function postToOpener(payload) {
+            if (window.opener && !window.opener.closed) {
+                window.opener.postMessage(Object.assign({ source: 'presensi-qr-scanner' }, payload), '*');
+            }
+        }
+
+        function cleanupReader() {
+            if (!reader) return Promise.resolve();
+            return reader.stop().catch(function () {}).then(function () {
+                return reader.clear().catch(function () {});
+            }).then(function () {
+                reader = null;
+            });
+        }
+
+        function finishWith(type, payload) {
+            if (done) return;
+            done = true;
+            cleanupReader().finally(function () {
+                postToOpener(Object.assign({ type: type }, payload || {}));
+                window.close();
+            });
+        }
+
+        function cancelScan() {
+            finishWith('cancel');
+        }
+
+        async function startScanner() {
+            try {
+                reader = new Html5Qrcode('qrPopupReader');
+                const cameras = await Html5Qrcode.getCameras();
+                const rear = (cameras || []).find(function (cam) {
+                    const label = String((cam && cam.label) || '').toLowerCase();
+                    return label.indexOf('back') >= 0 || label.indexOf('rear') >= 0 || label.indexOf('environment') >= 0;
+                });
+
+                const target = rear && rear.id ? { deviceId: { exact: rear.id } } : { facingMode: 'environment' };
+                statusEl.textContent = 'Arahkan kamera ke QR admin...';
+
+                await reader.start(
+                    target,
+                    { fps: 10, qrbox: { width: 230, height: 230 } },
+                    function (decodedText) {
+                        finishWith('scanned', { token: decodedText });
+                    },
+                    function () {}
+                );
+            } catch (error) {
+                const msg = (error && error.message) ? error.message : 'Kamera tidak bisa diakses.';
+                statusEl.textContent = 'Gagal: ' + msg;
+                finishWith('error', { message: 'Scanner QR gagal dibuka: ' + msg });
+            }
+        }
+
+        window.addEventListener('beforeunload', function () {
+            cleanupReader();
+        });
+
+        startScanner();
+    <\/script>
+</body>
+</html>`;
+        }
+
+        function openQrScannerPopup() {
+            qrScannerPopup = window.open('', 'presensiQrScanner', 'popup=yes,width=420,height=760');
+            if (!qrScannerPopup) {
+                showToast('Popup scanner diblokir browser. Izinkan pop-up untuk situs ini.');
+                return false;
+            }
+
+            qrScannerPopup.document.open();
+            qrScannerPopup.document.write(getQrScannerPopupHtml());
+            qrScannerPopup.document.close();
+            qrScannerPopup.focus();
+            return true;
+        }
+
         function sendAttendancePayload(dataUrl) {
             showToast("📤 Mengirim absensi...");
             google.script.run
@@ -1451,29 +1934,148 @@
                 .generateAttendanceQr(user.id);
         }
 
-        function openQrScanModal() {
+        async function openQrScanModal() {
             const modal = document.getElementById('qrScanModal');
+            const readerBox = document.getElementById('qrReader');
             modal.classList.replace('hidden', 'flex');
+            readerBox.innerHTML = '';
 
             if (qrReaderInstance) {
                 try { qrReaderInstance.clear(); } catch (e) { }
                 qrReaderInstance = null;
             }
 
+            if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showToast('Browser/perangkat tidak mendukung akses kamera pada halaman ini.');
+                return;
+            }
+
+            // Jika app dibuka dalam iframe tanpa izin camera, browser akan selalu menolak.
+            const permissionsPolicy = document.permissionsPolicy || document.featurePolicy;
+            if (permissionsPolicy && permissionsPolicy.allowsFeature && !permissionsPolicy.allowsFeature('camera')) {
+                closeQrScanModal();
+                if (openQrScannerPopup()) {
+                    showToast('Kamera iframe diblokir. Scanner dibuka lewat popup.');
+                }
+                return;
+            }
+
+            if (window.top !== window.self) {
+                showToast('Aplikasi berjalan di iframe. Jika scanner gagal, popup scanner akan digunakan otomatis.');
+            }
+
             qrSubmitting = false;
+            let preflightStream = null;
+            let preferredDeviceId = '';
+
+            try {
+                if (navigator.permissions && navigator.permissions.query) {
+                    try {
+                        const camPermission = await navigator.permissions.query({ name: 'camera' });
+                        if (camPermission && camPermission.state === 'denied') {
+                            showToast('Izin kamera sedang diblokir. Aktifkan lagi pada pengaturan situs browser.');
+                            return;
+                        }
+                    } catch (e) {
+                        // Beberapa browser tidak mendukung query permission kamera.
+                    }
+                }
+
+                // Preflight untuk memicu prompt izin kamera sebelum Html5Qrcode.start().
+                preflightStream = await navigator.mediaDevices.getUserMedia({
+                    video: {
+                        width: { ideal: 1280 },
+                        height: { ideal: 720 },
+                        facingMode: { ideal: 'environment' }
+                    },
+                    audio: false
+                });
+                const track = preflightStream.getVideoTracks()[0];
+                const settings = track && track.getSettings ? track.getSettings() : null;
+                preferredDeviceId = settings && settings.deviceId ? settings.deviceId : '';
+            } catch (err) {
+                const msg = String((err && err.message) || err || '');
+                if ((err && err.name === 'NotAllowedError') || /denied|permission/i.test(msg)) {
+                    if (window.top !== window.self && openQrScannerPopup()) {
+                        closeQrScanModal();
+                        showToast('Izin kamera iframe ditolak. Scanner dibuka lewat popup.');
+                    } else {
+                        showToast('Izin kamera ditolak. Izinkan kamera untuk melanjutkan scan QR.');
+                    }
+                } else if ((err && err.name === 'NotFoundError') || /not found|no camera/i.test(msg)) {
+                    showToast('Perangkat tidak menemukan kamera yang bisa digunakan.');
+                } else {
+                    showToast('Kamera QR tidak dapat diinisialisasi' + (msg ? ' (' + msg + ')' : ''));
+                }
+                return;
+            } finally {
+                if (preflightStream) {
+                    preflightStream.getTracks().forEach(function (t) { t.stop(); });
+                }
+            }
+
             qrReaderInstance = new Html5Qrcode('qrReader');
-            qrReaderInstance.start(
-                { facingMode: 'environment' },
-                { fps: 10, qrbox: { width: 230, height: 230 } },
-                function (decodedText) {
-                    if (qrSubmitting) return;
-                    qrSubmitting = true;
-                    sendAttendanceByQrToken(decodedText);
-                },
-                function () {}
-            ).catch(function () {
-                showToast('Kamera QR tidak dapat diakses. Coba izinkan kamera.');
-            });
+
+            const scanConfig = { fps: 10, qrbox: { width: 230, height: 230 } };
+            const onScanSuccess = function (decodedText) {
+                if (qrSubmitting) return;
+                qrSubmitting = true;
+                sendAttendanceByQrToken(decodedText);
+            };
+
+            try {
+                const cameras = await Html5Qrcode.getCameras();
+                const candidates = [];
+                const seenIds = {};
+
+                function pushByDeviceId(id) {
+                    if (!id || seenIds[id]) return;
+                    seenIds[id] = true;
+                    candidates.push({ deviceId: { exact: id } });
+                }
+
+                if (preferredDeviceId) {
+                    pushByDeviceId(preferredDeviceId);
+                }
+
+                const rearCam = (cameras || []).find(function (cam) {
+                    var label = String((cam && cam.label) || '').toLowerCase();
+                    return label.indexOf('back') >= 0 || label.indexOf('rear') >= 0 || label.indexOf('environment') >= 0;
+                });
+
+                if (rearCam && rearCam.id) {
+                    pushByDeviceId(rearCam.id);
+                }
+
+                if (cameras && cameras[0] && cameras[0].id) {
+                    pushByDeviceId(cameras[0].id);
+                }
+
+                candidates.push({ facingMode: 'environment' });
+                candidates.push({ facingMode: 'user' });
+
+                function tryStart(index, lastErr) {
+                    if (index >= candidates.length) {
+                        var detail = lastErr && lastErr.message ? ' (' + lastErr.message + ')' : '';
+                        showToast('Kamera QR tidak dapat diakses. Coba tutup aplikasi kamera lain atau pakai browser berbeda' + detail);
+                        return;
+                    }
+
+                    qrReaderInstance.start(
+                        candidates[index],
+                        scanConfig,
+                        onScanSuccess,
+                        function () {}
+                    ).catch(function (err) {
+                        tryStart(index + 1, err);
+                    });
+                }
+
+                tryStart(0, null);
+            } catch (err) {
+                var detail = err && err.message ? ' (' + err.message + ')' : '';
+                showToast('Kamera QR tidak dapat diinisialisasi' + detail);
+            }
         }
 
         function closeQrScanModal() {
@@ -1496,11 +2098,17 @@
         /** FETCHING DATA */
         function refreshData() {
             if (!user) return;
-            google.script.run
-                .withSuccessHandler(res => {
-                    if (!res || res.error) {
-                        console.warn('⚠️ refreshData: res =', JSON.stringify(res));
+            requestHomeData(function (res) {
+                    if (!res || res.error || res.success === false) {
+                        var emptyHome = res && res.message === 'Response home kosong dari server.';
+                        if (!emptyHome) {
+                            console.warn('⚠️ refreshData: res =', JSON.stringify(res));
+                        }
                         if (res && res.error) showToast('Server error: ' + res.error);
+                        if (res && res.message && !emptyHome) showToast(res.message);
+                        if (user && user.role === 'admin') {
+                            refreshAdminPanelsLite();
+                        }
                         // Tetap init map dengan default/cached coordinates
                         initUserMap(office.lat, office.lng, office.rad);
                         updateGPSUI();
@@ -1516,15 +2124,27 @@
 
                     // Parse settings kantor
                     if (res.settings) {
-                        const s = res.settings;
+                        let s = res.settings;
+                        if (s && Object.keys(s).length) {
+                            setCachedSettings(s);
+                        } else {
+                            s = getCachedSettings();
+                        }
                         console.log('⚙️ Settings:', JSON.stringify(s));
 
                         // Coba berbagai kemungkinan key (case-insensitive sudah di-handle di backend)
-                        const rawOffice = s.office_points ? { points: JSON.parse(s.office_points || '[]') } : {
+                        let rawOffice = {
                             lat: s.office_lat || s.officeLat || s.lat,
                             lng: s.office_lng || s.officeLng || s.lng,
                             rad: s.radius || s.rad
                         };
+                        if (s.office_points) {
+                            try {
+                                rawOffice = { points: JSON.parse(s.office_points || '[]') };
+                            } catch (e) {
+                                console.warn('⚠️ office_points invalid JSON, fallback ke office_lat/lng:', s.office_points);
+                            }
+                        }
 
                         if ((rawOffice.points && rawOffice.points.length) || (rawOffice.lat && rawOffice.lng)) {
                             office = normalizeOfficeData(rawOffice);
@@ -1559,16 +2179,16 @@
                         historyDiv.innerHTML = '<p class="text-center text-xs py-4 text-gray-400">Belum ada riwayat</p>';
                     }
 
-                    if (user.role === 'admin') renderAdmin(res);
                     updateGPSUI();
-                })
-                .withFailureHandler(err => {
+                }, function (err) {
                     console.error('❌ refreshData GAGAL:', err);
                     showToast("Gagal memuat data dari server");
+                    if (user && user.role === 'admin') {
+                        refreshAdminPanelsLite();
+                    }
                     // Tetap init map walau server gagal
                     initUserMap(office.lat, office.lng, office.rad);
-                })
-                .getDashboardData(user.id, user.role);
+                });
         }
 
         function renderAdmin(res) {
@@ -1640,12 +2260,19 @@
 
         function fillLetterheadSettings(settings) {
             if (!settings) return;
-            document.getElementById('kopNamaInstansi').value = settings.kop_nama_instansi || '';
-            document.getElementById('kopNamaUnit').value = settings.kop_nama_unit || '';
-            document.getElementById('kopAlamat').value = settings.kop_alamat || '';
-            document.getElementById('kopKota').value = settings.kop_kota || '';
-            document.getElementById('kopKontak').value = settings.kop_kontak || '';
-            document.getElementById('kopLogoUrl').value = settings.kop_logo_url || '';
+            const instansiEl = document.getElementById('kopNamaInstansi');
+            const unitEl = document.getElementById('kopNamaUnit');
+            const alamatEl = document.getElementById('kopAlamat');
+            const kotaEl = document.getElementById('kopKota');
+            const kontakEl = document.getElementById('kopKontak');
+            const logoEl = document.getElementById('kopLogoUrl');
+
+            if (settings.kop_nama_instansi !== undefined && settings.kop_nama_instansi !== null && settings.kop_nama_instansi !== '') instansiEl.value = settings.kop_nama_instansi;
+            if (settings.kop_nama_unit !== undefined && settings.kop_nama_unit !== null && settings.kop_nama_unit !== '') unitEl.value = settings.kop_nama_unit;
+            if (settings.kop_alamat !== undefined && settings.kop_alamat !== null && settings.kop_alamat !== '') alamatEl.value = settings.kop_alamat;
+            if (settings.kop_kota !== undefined && settings.kop_kota !== null && settings.kop_kota !== '') kotaEl.value = settings.kop_kota;
+            if (settings.kop_kontak !== undefined && settings.kop_kontak !== null && settings.kop_kontak !== '') kontakEl.value = settings.kop_kontak;
+            if (settings.kop_logo_url !== undefined && settings.kop_logo_url !== null && settings.kop_logo_url !== '') logoEl.value = settings.kop_logo_url;
         }
 
         function saveLetterheadSettings() {
@@ -1681,11 +2308,23 @@
         function fillWorkShiftSettings(settings) {
             if (!settings) return;
 
-            document.getElementById('workStart').value = settings.work_start || '';
-            document.getElementById('workEnd').value = settings.work_end || '';
-            document.getElementById('workTolerance').value = settings.work_tolerance || 0;
-            document.getElementById('breakStart').value = settings.break_start || '';
-            document.getElementById('breakEnd').value = settings.break_end || '';
+            const workStartEl = document.getElementById('workStart');
+            const workEndEl = document.getElementById('workEnd');
+            const workToleranceEl = document.getElementById('workTolerance');
+            const breakStartEl = document.getElementById('breakStart');
+            const breakEndEl = document.getElementById('breakEnd');
+
+            if (settings.work_start !== undefined && settings.work_start !== null && settings.work_start !== '') workStartEl.value = settings.work_start;
+            if (settings.work_end !== undefined && settings.work_end !== null && settings.work_end !== '') workEndEl.value = settings.work_end;
+
+            var toleranceVal = settings.work_tolerance;
+            if ((toleranceVal === undefined || toleranceVal === null || toleranceVal === '') && settings.work_tolerace !== undefined) {
+                toleranceVal = settings.work_tolerace;
+            }
+            if (toleranceVal !== undefined && toleranceVal !== null && toleranceVal !== '') workToleranceEl.value = toleranceVal;
+
+            if (settings.break_start !== undefined && settings.break_start !== null && settings.break_start !== '') breakStartEl.value = settings.break_start;
+            if (settings.break_end !== undefined && settings.break_end !== null && settings.break_end !== '') breakEndEl.value = settings.break_end;
 
             shiftData = [];
             if (settings.shift_data) {
@@ -1696,8 +2335,8 @@
                 }
             }
 
-            if (!shiftData.length) {
-                shiftData = [{ name: 'Shift 1', in: settings.work_start || '', out: settings.work_end || '', tolerance: parseInt(settings.work_tolerance || 0, 10) }];
+            if (!shiftData.length && (workStartEl.value || workEndEl.value)) {
+                shiftData = [{ name: 'Shift 1', in: workStartEl.value || '', out: workEndEl.value || '', tolerance: parseInt(workToleranceEl.value || 0, 10) }];
             }
 
             qrModeEnabled = String(settings.qr_attendance_enabled || '0') === '1';
@@ -1831,13 +2470,7 @@
                 userMap[u[0]] = u[1];
             });
 
-            const filteredPermits = getFilteredPermitData();
-            const pendingCount = filteredPermits.filter(function (p) { return p[5] === 'Menunggu'; }).length;
-            countEl.innerText = filteredPermits.length + ' Ajuan';
-            pendingEl.innerText = pendingCount;
-            processedEl.innerText = filteredPermits.length - pendingCount;
-
-            if (!filteredPermits.length) {
+            if (!allPermitData.length) {
                 listEl.innerHTML = '<div class="bg-white p-5 rounded-2xl border border-gray-100 text-center text-gray-400 text-xs shadow-sm">Belum ada ajuan izin</div>';
                 pageInfoEl.innerText = 'Page 0 / 0';
                 prevBtn.disabled = true;
@@ -1845,18 +2478,7 @@
                 return;
             }
 
-            const totalPages = Math.max(1, Math.ceil(filteredPermits.length / permitPageSize));
-            if (permitPage > totalPages) permitPage = totalPages;
-            if (permitPage < 1) permitPage = 1;
-
-            const startIndex = (permitPage - 1) * permitPageSize;
-            const pagedPermits = filteredPermits.slice(startIndex, startIndex + permitPageSize);
-
-            pageInfoEl.innerText = 'Page ' + permitPage + ' / ' + totalPages;
-            prevBtn.disabled = permitPage === 1;
-            nextBtn.disabled = permitPage === totalPages;
-
-            listEl.innerHTML = pagedPermits.map(function (permit) {
+            listEl.innerHTML = allPermitData.map(function (permit) {
                 const permitId = permit[0];
                 const userName = userMap[permit[1]] || 'Anonim';
                 const fileUrl = permit[6] || '';
@@ -1893,31 +2515,79 @@
             }).join('');
         }
 
-        function getFilteredPermitData() {
+        function loadPermitPage(page) {
+            permitPage = Math.max(1, parseInt(page, 10) || 1);
             const monthEl = document.getElementById('permitMonthFilter');
             const month = monthEl ? monthEl.value : '';
-            if (!month) return allPermitData.slice();
+            const listEl = document.getElementById('adminPermitList');
+            if (listEl) {
+                listEl.innerHTML = '<div class="bg-white p-5 rounded-2xl border border-gray-100 text-center text-gray-400 text-xs shadow-sm"><i class="fas fa-spinner fa-spin mr-2"></i>Memuat ajuan izin...</div>';
+            }
 
-            return allPermitData.filter(function (permit) {
-                return permit[2] && String(permit[2]).indexOf(month) === 0;
-            });
+            google.script.run
+                .withSuccessHandler(function (res) {
+                    if (!res || res.success === false) {
+                        if (listEl) {
+                            listEl.innerHTML = '<div class="bg-white p-5 rounded-2xl border border-gray-100 text-center text-red-400 text-xs shadow-sm">Gagal memuat ajuan izin</div>';
+                        }
+                        return;
+                    }
+
+                    permitTotalPages = Math.max(1, parseInt(res.totalPages, 10) || 1);
+                    permitPage = Math.max(1, parseInt(res.page, 10) || 1);
+
+                    const userMapFromServer = res.userMap || {};
+                    if (Object.keys(userMapFromServer).length) {
+                        permitUsersCache = Object.keys(userMapFromServer).map(function (userId) {
+                            return [userId, userMapFromServer[userId]];
+                        });
+                    }
+
+                    renderPermitTable(res.rows || [], permitUsersCache);
+
+                    const countEl = document.getElementById('permitCount');
+                    const pendingEl = document.getElementById('permitPendingCount');
+                    const processedEl = document.getElementById('permitProcessedCount');
+                    const pageInfoEl = document.getElementById('permitPageInfo');
+                    const prevBtn = document.getElementById('permitPrevBtn');
+                    const nextBtn = document.getElementById('permitNextBtn');
+
+                    if (countEl) countEl.innerText = (res.total || 0) + ' Ajuan';
+                    if (pendingEl) pendingEl.innerText = res.pendingCount || 0;
+                    if (processedEl) processedEl.innerText = res.processedCount || 0;
+                    if (pageInfoEl) pageInfoEl.innerText = 'Page ' + permitPage + ' / ' + permitTotalPages;
+                    if (prevBtn) prevBtn.disabled = permitPage <= 1;
+                    if (nextBtn) nextBtn.disabled = permitPage >= permitTotalPages;
+                })
+                .withFailureHandler(function () {
+                    if (listEl) {
+                        listEl.innerHTML = '<div class="bg-white p-5 rounded-2xl border border-gray-100 text-center text-red-400 text-xs shadow-sm">Gagal memuat ajuan izin</div>';
+                    }
+                })
+                .getPermitsPaged({
+                    page: permitPage,
+                    pageSize: permitPageSize,
+                    month: month
+                });
         }
 
         function applyPermitFilter() {
             permitPage = 1;
-            renderPermitTable(allPermitData, permitUsersCache);
+            loadPermitPage(1);
         }
 
         function resetPermitFilter() {
             const monthEl = document.getElementById('permitMonthFilter');
             if (monthEl) monthEl.value = '';
             permitPage = 1;
-            renderPermitTable(allPermitData, permitUsersCache);
+            loadPermitPage(1);
         }
 
         function changePermitPage(direction) {
-            permitPage += direction;
-            renderPermitTable(allPermitData, permitUsersCache);
+            var nextPage = permitPage + direction;
+            if (nextPage < 1) nextPage = 1;
+            if (nextPage > permitTotalPages) nextPage = permitTotalPages;
+            loadPermitPage(nextPage);
         }
 
         function updatePermitStatusUI(id, status) {
@@ -1927,7 +2597,8 @@
                 .withSuccessHandler(function (res) {
                     if (res && res.success) {
                         showToast('Status izin berhasil diperbarui');
-                        refreshData();
+                        loadPermitPage(permitPage);
+                        refreshAdminPanelsLite();
                     } else {
                         showToast(res && res.message ? res.message : 'Gagal memperbarui status izin');
                     }
