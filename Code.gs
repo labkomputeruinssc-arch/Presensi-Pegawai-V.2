@@ -933,6 +933,7 @@ function getAttendanceLogPaged(params) {
     var monthFilter = String(params.month || '').trim(); // yyyy-MM
     var dateFilter = String(params.date || '').trim();   // yyyy-MM-dd
     var shiftFilter = String(params.shift || '').trim().toLowerCase();
+    var userFilter = String(params.userId || '').trim();
 
     var att = getSheetData('Attendance');
     var users = getSheetData('Users');
@@ -954,6 +955,7 @@ function getAttendanceLogPaged(params) {
         userName: userMap[String(row[1])] || 'Anonim'
       };
     }).filter(function(item) {
+      if (userFilter && String(item.row[1]) !== userFilter) return false;
       if (!item.date) return false;
       if (dateFilter && item.date !== dateFilter) return false;
       if (!dateFilter && monthFilter && item.date.indexOf(monthFilter) !== 0) return false;

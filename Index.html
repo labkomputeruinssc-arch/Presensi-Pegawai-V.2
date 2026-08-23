@@ -393,10 +393,10 @@
 
         <!-- TAB: LOG ABSENSI -->
         <main id="tab-log" class="tab-content p-6 space-y-6">
-            <h2 class="text-2xl font-black text-gray-900">Log Absensi</h2>
+            <h2 id="logTitle" class="text-2xl font-black text-gray-900">Log Absensi</h2>
 
             <!-- Filter & Stats -->
-            <div class="grid grid-cols-2 gap-3">
+            <div id="logStats" class="grid grid-cols-2 gap-3">
                 <div class="bg-white p-5 rounded-3xl border border-gray-100 shadow-sm">
                     <p class="text-[10px] font-bold text-gray-400 uppercase">Pegawai</p>
                     <h4 id="statTotal2" class="text-2xl font-black text-indigo-600">0</h4>
@@ -441,7 +441,7 @@
                         Filter</button>
                     <div class="flex items-center gap-2">
                         <span id="logCount" class="text-[10px] font-bold text-gray-500">Total: 0 data</span>
-                        <button onclick="exportMonthlyAttendance()" class="bg-emerald-50 text-emerald-600 px-3 py-2 rounded-lg text-[10px] font-bold hover:bg-emerald-100"><i class="fas fa-file-export mr-1"></i> Export Bulanan</button>
+                        <button id="logExportButton" onclick="exportMonthlyAttendance()" class="bg-emerald-50 text-emerald-600 px-3 py-2 rounded-lg text-[10px] font-bold hover:bg-emerald-100"><i class="fas fa-file-export mr-1"></i> Export Bulanan</button>
                     </div>
                 </div>
             </div>
@@ -714,8 +714,13 @@
             if (user.role === 'admin') {
                 document.getElementById('nav-setting').classList.remove('hidden');
                 document.getElementById('nav-pegawai').classList.remove('hidden');
-                document.getElementById('nav-log').classList.remove('hidden');
                 document.getElementById('nav-permit').classList.remove('hidden');
+            }
+            document.getElementById('nav-log').classList.remove('hidden');
+            if (user.role !== 'admin') {
+                document.getElementById('logTitle').innerText = 'Riwayat Presensi Saya';
+                document.getElementById('logStats').classList.add('hidden');
+                document.getElementById('logExportButton').classList.add('hidden');
             }
 
             // Beri waktu browser merender container utama
@@ -1218,7 +1223,8 @@
                         pageSize: logPageSize,
                         month: monthVal,
                         date: dateVal,
-                        shift: selectedShift
+                        shift: selectedShift,
+                        userId: user && user.role !== 'admin' ? user.id : ''
                     });
             } catch (e) {
                 console.warn('getAttendanceLog error:', e);
@@ -1898,6 +1904,9 @@
         }
 
         function startAttendance(type) {
+            if (isFakeGpsActive) {
+               return showToast("Gagal: Matikan aplikasi Fake GPS Anda terlebih dahulu!");
+    }
             attType = type;
             const nearestOffice = getNearestOfficePoint(currentLoc.lat, currentLoc.lng);
             if (!nearestOffice || nearestOffice.dist > nearestOffice.point.rad) return showToast("Gagal: Anda berada di luar radius semua titik kantor!");
@@ -3292,6 +3301,26 @@
             var s = sec % 60;
             exp.innerText = 'Berlaku ' + min + 'm ' + String(s).padStart(2, '0') + 's lagi';
         }
+        /** FUNGSI PROTEKSI FAKE GPS DARI KODULAR */
+let isFakeGpsActive = false;
+
+function lockAttendanceByNative(reason) {
+    isFakeGpsActive = true;
+    // Tampilkan pesan peringatan merah
+    const gpsStatus = document.getElementById('gpsStatus');
+    if(gpsStatus) {
+        gpsStatus.innerHTML = '<span class="w-2 h-2 bg-red-500 rounded-full animate-pulse"></span> FAKE GPS TERDETEKSI';
+        gpsStatus.className = "px-3 py-2 rounded-xl text-[9px] font-black border border-red-100 bg-red-50 text-red-600 flex items-center gap-2";
+    }
+    
+    // Ubah informasi di card lokasi utama
+    const distInfo = document.getElementById('distInfo');
+    if(distInfo) {
+        distInfo.innerHTML = `<span class="text-red-600 font-black">Akses Absen Diblokir: ${reason}</span>`;
+    }
+
+    showToast("⚠️ PERINGATAN: " + reason);
+}
     </script>
 </body>
 

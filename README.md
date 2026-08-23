@@ -38,6 +38,15 @@ Presensi Pro v2 adalah sistem absensi modern yang dirancang menggunakan Google A
 
 ## 🚀 Panduan Instalasi (Deployment)
 
+### Frontend Vercel / Netlify
+
+Folder `frontend/` berisi launcher static yang dapat di-deploy ke Vercel atau Netlify. Backend tetap menggunakan Google Apps Script karena aplikasi utama memakai `google.script.run`.
+
+1. Buka `frontend/config.js` dan isi `window.PRESENSI_GAS_URL` dengan URL Web App Apps Script yang berakhiran `/exec`.
+2. Di Vercel, pilih Root Directory `frontend` dan Framework Preset `Other`.
+3. Di Netlify, gunakan folder `frontend` sebagai publish directory.
+4. Launcher akan membuka Web App GAS di tab yang sama agar kamera dan GPS tetap mendapatkan permission penuh.
+
 Ikuti langkah-langkah di bawah ini untuk menginstal dan menggunakan aplikasi ini.
 
 ### 1. Persiapan Database (Google Sheets)
@@ -121,6 +130,8 @@ Ikuti langkah-langkah di bawah ini untuk menginstal dan menggunakan aplikasi ini
 ---
 
 ## 📱 Integrasi WebViewer (Kodular / App Inventor)
+
+Panduan lengkap permission kamera, GPS, file chooser, dan konfigurasi WebView tersedia di [APK_DEPLOYMENT.md](APK_DEPLOYMENT.md).
 
 Jika Anda membungkus Web App ini ke dalam aplikasi Android menggunakan platform seperti **Kodular**, **App Inventor**, atau **Niotron**, dan mendapati **Kamera tidak terbuka** saat tombol absen diklik, ikuti langkah-langkah berikut:
 

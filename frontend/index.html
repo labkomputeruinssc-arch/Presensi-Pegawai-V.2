@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Presensi Pegawai</title>
+  <meta name="description" content="Aplikasi presensi pegawai">
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #172033;
+      --muted: #667085;
+      --line: #e6e8ee;
+      --paper: #fffdf8;
+      --accent: #e86f32;
+      --accent-dark: #b94d1c;
+      --soft: #f8eee7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      min-height: 100vh;
+      margin: 0;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 12% 10%, rgba(232, 111, 50, .16), transparent 28%),
+        radial-gradient(circle at 88% 88%, rgba(36, 133, 132, .14), transparent 30%),
+        #f4f6f2;
+      font-family: Georgia, "Times New Roman", serif;
+    }
+    main {
+      width: min(100%, 560px);
+      padding: clamp(28px, 7vw, 64px);
+      background: rgba(255, 253, 248, .94);
+      border: 1px solid rgba(23, 32, 51, .1);
+      box-shadow: 0 24px 70px rgba(23, 32, 51, .14);
+    }
+    .mark {
+      width: 58px;
+      height: 58px;
+      display: grid;
+      place-items: center;
+      margin-bottom: 30px;
+      color: #fff;
+      background: var(--accent);
+      border-radius: 16px 16px 16px 4px;
+      font: 800 26px Arial, sans-serif;
+    }
+    h1 { margin: 0; font-size: clamp(32px, 8vw, 54px); line-height: .98; letter-spacing: -.03em; }
+    p { color: var(--muted); font: 15px/1.65 Arial, sans-serif; }
+    .status { display: flex; align-items: center; gap: 9px; margin: 28px 0; color: var(--muted); font: 12px Arial, sans-serif; }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: #d98a24; }
+    .dot.ready { background: #2e9d72; }
+    .dot.error { background: #d44949; }
+    button, a { font: 700 13px Arial, sans-serif; }
+    button {
+      width: 100%;
+      padding: 16px 20px;
+      color: #fff;
+      background: var(--accent);
+      border: 0;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-dark); }
+    .note { margin-top: 18px; font-size: 12px; }
+    .config { margin-top: 28px; padding-top: 18px; border-top: 1px solid var(--line); }
+    .config a { color: var(--accent-dark); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark">P</div>
+    <h1>Presensi<br>Pegawai</h1>
+    <p>Akses aplikasi presensi untuk login, absensi GPS, selfie, QR, izin, dan laporan.</p>
+    <div class="status"><span id="statusDot" class="dot"></span><span id="statusText">Menyiapkan aplikasi...</span></div>
+    <button id="openApp" type="button">Buka Aplikasi Presensi</button>
+    <p class="note">Aplikasi dibuka di halaman Google Apps Script agar kamera dan GPS dapat digunakan penuh.</p>
+    <div class="config"><a id="configLink" href="" target="_blank" rel="noopener">Buka alamat backend</a></div>
+  </main>
+  <script src="./config.js"></script>
+  <script>
+    (function () {
+      var appUrl = String(window.PRESENSI_GAS_URL || '').trim();
+      var button = document.getElementById('openApp');
+      var link = document.getElementById('configLink');
+      var dot = document.getElementById('statusDot');
+      var text = document.getElementById('statusText');
+
+      if (appUrl && /^https:\/\//i.test(appUrl)) {
+        dot.className = 'dot ready';
+        text.textContent = 'Backend siap digunakan';
+        link.href = appUrl;
+        button.addEventListener('click', function () { window.location.href = appUrl; });
+      } else {
+        dot.className = 'dot error';
+        text.textContent = 'URL backend belum dikonfigurasi';
+        link.removeAttribute('href');
+        link.textContent = 'Isi URL di frontend/config.js';
+        button.disabled = true;
+        button.style.opacity = '.55';
+        button.style.cursor = 'not-allowed';
+      }
+    }());
+  </script>
+</body>
+</html>
