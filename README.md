@@ -12,6 +12,24 @@ Aplikasi ini memudahkan kantor, sekolah, UMKM, maupun instansi untuk mencatat ke
   <img src="assets/Menu%20Log%20Absensi.webp" width="30%" alt="Log Absensi">
 </div>
 
+
+---
+
+## 🙌 Dibangun Berdasarkan Request Viewer
+
+Seluruh fitur baru di **Presensi Pegawai V2 (Part 2)** ini dibuat langsung berdasarkan masukan dan permintaan para viewer di kolom komentar. Terima kasih banyak untuk semua yang sudah ikut berkontribusi ide!
+
+| Fitur (Segmen) | Peminta | Username |
+|---|---|---|
+| **1 — Export laporan PDF/Excel + rekap bulanan** | 8 orang | `@mc_silver_queen6450`, `@ruangbelajarzhian`, `@suospoll5002`, `@GrupIming-Iming`, `@RIKYROBIANSYAH`, `@IrwanSuleika`, `@doni-kei`, `@duaempat2933` |
+| **2 — Multi-lokasi GPS** | 4 orang | `@allenelano5635`, `@kynrox_`, `@doni-kei`, `@diasnaufal8586` |
+| **3 — Perbaiki izin / sakit / cuti** | 3 orang | `@lolamahero`, `@araskazia`, `@iwansafari999` |
+| **4 — Setting jam + status + hari aktif/libur** | 2 orang | `@FebriDahri`, `@RIKYROBIANSYAH` |
+| **5 — Multi-shift + lembur** | 2 orang | `@kalpataruyanotama2163`, `@GrupIming-Iming` |
+| **6 — QR Code + mode kios** | 2 orang | `@amboappe8545`, `@ruangbelajarzhian` |
+
+---
+
 ---
 
 ## 🆚 Apa yang Baru di V2 Dibanding V1?
@@ -49,7 +67,6 @@ Versi 2 hadir untuk menjawab kebutuhan nyata di lapangan yang belum ada di V1:
    - **Mode QR Admin**: Admin menampilkan QR dinamis (berubah otomatis tiap 2 menit) untuk discan pegawai.
    - **Mode Kios Kantor**: Cukup 1 perangkat bersama di pintu masuk kantor. Pegawai yang tidak membawa/punya HP pribadi cukup **scan Kartu QR Pegawai** (bisa dicetak dari menu Pegawai) atau ketik **No HP & Password** di layar kios. Keluar dari mode kios terkunci password admin.
 
----
 
 ## 🛠️ Panduan Setup dari Nol (Versi Orang Awam — Tanpa Coding)
 
