@@ -100,11 +100,21 @@ function processAttendance(type, lat, lng, userId, selfieData, options) {
   try {
     options = options || {};
     var requireSelfie = options.requireSelfie !== false;
+    var bypassGps = options.bypassGps === true;
+    var source = String(options.source || 'selfie');
     const settings = getSettings();
-    const nearestOffice = getNearestOfficePoint(lat, lng, getOfficePointsFromSettings(settings));
-    
-    if (!nearestOffice.point || nearestOffice.dist > nearestOffice.point.rad) {
-      return { success: false, message: "Gagal! Anda berada di luar radius kantor (" + Math.round(nearestOffice.dist || 0) + "m)." };
+    const officePoints = getOfficePointsFromSettings(settings);
+
+    if (bypassGps) {
+      if ((!lat && !lng) && officePoints.length) {
+        lat = officePoints[0].lat;
+        lng = officePoints[0].lng;
+      }
+    } else {
+      const nearestOffice = getNearestOfficePoint(lat, lng, officePoints);
+      if (!nearestOffice.point || nearestOffice.dist > nearestOffice.point.rad) {
+        return { success: false, message: "Gagal! Anda berada di luar radius kantor (" + Math.round(nearestOffice.dist || 0) + "m)." };
+      }
     }
 
     if (requireSelfie && !selfieData) {
@@ -136,14 +146,30 @@ function processAttendance(type, lat, lng, userId, selfieData, options) {
         }
       }
 
+      const dayInfo = getDayScheduleInfo(today, settings);
+      const blockHolidayAttendance = String(settings.block_holiday_attendance || '0') === '1';
+      if (!dayInfo.isWorkingDay && blockHolidayAttendance) {
+        return { success: false, message: 'Absensi ditutup hari ini: ' + dayInfo.reason };
+      }
+
       const shiftMeta = resolveShiftMeta(now, settings, userShiftName);
-      const attendanceStatus = buildAttendanceStatus(shiftMeta);
+      var attendanceStatus = buildAttendanceStatus(shiftMeta);
+      if (!dayInfo.isWorkingDay) {
+        attendanceStatus = dayInfo.isHoliday
+          ? ('Hadir (Libur: ' + dayInfo.holidayName + ')')
+          : ('Hadir (Hari Non-Aktif - ' + dayInfo.dayLabel + ')');
+      }
       const attendanceShift = (shiftMeta.shift && shiftMeta.shift.name) ? shiftMeta.shift.name : '';
 
       // [0]id, [1]userId, [2]tgl, [3]jamIn, [4]jamOut, [5]lat, [6]lng, [7]latOut, [8]lngOut, [9]status, [10]photoIn, [11]photoOut, [12]shift
       sheet.appendRow([Utilities.getUuid(), userId, today, now, "", lat, lng, "", "", attendanceStatus, photoUrl, "", attendanceShift]);
       var successMessage = "Absen Masuk Berhasil!" + (shiftMeta.shift ? " " + shiftMeta.shift.name : "");
-      if (!requireSelfie) successMessage += ' (QR)';
+      if (!dayInfo.isWorkingDay) successMessage += ' (' + (dayInfo.isHoliday ? 'Hari Libur' : 'Hari Non-Aktif') + ')';
+      if (source.indexOf('kiosk') === 0) {
+        successMessage += ' (Kios)';
+      } else if (!requireSelfie) {
+        successMessage += ' (QR)';
+      }
 
       return {
         success: true,
@@ -152,7 +178,7 @@ function processAttendance(type, lat, lng, userId, selfieData, options) {
         serverDate: today,
         serverTs: nowDate.getTime(),
         shift: shiftMeta.shift ? shiftMeta.shift.name : '',
-        lateMinutes: shiftMeta.lateMinutes || 0,
+        lateMinutes: dayInfo.isWorkingDay ? (shiftMeta.lateMinutes || 0) : 0,
         status: attendanceStatus
       };
     } else {
@@ -200,7 +226,11 @@ function processAttendance(type, lat, lng, userId, selfieData, options) {
           if (overtimeEnabled && checkoutMeta.overtimeMinutes > 0) {
             outMessage += ' Lembur ' + checkoutMeta.overtimeMinutes + ' menit' + (checkoutMeta.shiftName ? ' (' + checkoutMeta.shiftName + ')' : '') + '.';
           }
-          if (!requireSelfie) outMessage += ' (QR)';
+          if (source.indexOf('kiosk') === 0) {
+            outMessage += ' (Kios)';
+          } else if (!requireSelfie) {
+            outMessage += ' (QR)';
+          }
           return {
             success: true,
             message: outMessage,
@@ -514,6 +544,9 @@ function updateWorkShiftSettings(payload) {
     var shifts = sanitizeShiftData(payload.shifts || []);
     var enableOvertime = payload.enableOvertime === true || String(payload.enableOvertime) === '1';
     var overtimeMinMinutes = parseInt(payload.overtimeMinMinutes, 10) || 0;
+    var activeDays = sanitizeActiveDays(payload.activeDays);
+    var holidays = sanitizeHolidays(payload.holidays || []);
+    var blockHolidayAttendance = payload.blockHolidayAttendance === true || String(payload.blockHolidayAttendance) === '1';
 
     updateSettingsValues({
       work_start: payload.workStart || '',
@@ -522,56 +555,188 @@ function updateWorkShiftSettings(payload) {
       break_start: payload.breakStart || '',
       break_end: payload.breakEnd || '',
       shift_data: JSON.stringify(shifts),
+      active_days: JSON.stringify(activeDays),
+      holidays: JSON.stringify(holidays),
+      block_holiday_attendance: blockHolidayAttendance ? '1' : '0',
       qr_attendance_enabled: payload.qrAttendanceEnabled ? '1' : '0',
       enable_overtime: enableOvertime ? '1' : '0',
       overtime_min_minutes: overtimeMinMinutes,
       early_leave_min_minutes: 0
     });
 
-    return { success: true, message: 'Jam kerja, shift, dan pengaturan lembur berhasil disimpan!' };
+    return { success: true, message: 'Jam kerja, hari aktif, hari libur, shift, dan lembur berhasil disimpan!' };
   } catch (e) {
     return { success: false, message: e.toString() };
   }
 }
 
-function getMonthlyAttendanceReport(month) {
+function getMonthlyAttendanceReport(month, shiftFilter) {
   try {
     if (!month) {
       return { success: false, message: 'Bulan laporan wajib dipilih.' };
     }
 
+    var normalizedShiftFilter = String(shiftFilter || '').trim().toLowerCase();
     var att = getSheetData('Attendance').slice(1);
     var users = getSheetData('Users').slice(1);
+    var permits = getSheetData('Permits').slice(1);
     var settings = getSettings();
     var userMap = {};
+    var summaryMap = {};
+    var summaryOrder = [];
+
+    function ensureSummaryEntry(userId, fallbackNama, fallbackJabatan, fallbackShift) {
+      var key = String(userId || '').trim() || ('unknown_' + String(fallbackNama || 'anonim').toLowerCase());
+      if (!summaryMap[key]) {
+        summaryMap[key] = {
+          userId: String(userId || ''),
+          nama: fallbackNama || 'Anonim',
+          jabatan: fallbackJabatan || '-',
+          shift: fallbackShift || '-',
+          totalHadir: 0,
+          tepatWaktu: 0,
+          totalTelat: 0,
+          totalMenitTelat: 0,
+          totalSakit: 0,
+          totalIzin: 0,
+          totalCuti: 0,
+          totalLemburMenit: 0,
+          totalLemburLabel: '-'
+        };
+        summaryOrder.push(key);
+      }
+      return summaryMap[key];
+    }
 
     users.forEach(function(user) {
-      userMap[user[0]] = {
-        nama: user[1] || 'Anonim',
-        jabatan: user[2] || '-'
+      var uid = String(user[0] || '');
+      var nama = user[1] || 'Anonim';
+      var jabatan = user[2] || '-';
+      var assignedShift = String(user[6] || '').trim();
+      userMap[uid] = {
+        nama: nama,
+        jabatan: jabatan,
+        shift: assignedShift
       };
+      if (!normalizedShiftFilter || assignedShift.toLowerCase() === normalizedShiftFilter) {
+        ensureSummaryEntry(uid, nama, jabatan, assignedShift || '-');
+      }
     });
 
-    var rows = att.filter(function(row) {
-      return row[2] && String(row[2]).indexOf(month) === 0;
-    }).map(function(row, index) {
-      row = normalizeAttendanceRow(row);
-      var found = userMap[row[1]] || { nama: 'Anonim', jabatan: '-' };
-      return {
-        no: index + 1,
+    var rows = [];
+    att.forEach(function(rawRow) {
+      if (!rawRow || !rawRow[2] || String(rawRow[2]).indexOf(month) !== 0) return;
+
+      var row = normalizeAttendanceRow(rawRow);
+      var status = String(row[9] || 'Hadir');
+      var rowShift = String(row[12] || extractShiftFromStatus(status) || '').trim();
+      if (normalizedShiftFilter && rowShift.toLowerCase() !== normalizedShiftFilter) return;
+
+      var uid = String(row[1] || '');
+      var found = userMap[uid] || { nama: 'Anonim', jabatan: '-', shift: '' };
+      var lateMinutes = extractLateMinutesFromStatus(status);
+      var isLate = lateMinutes > 0 || /^telat\b/i.test(status.trim());
+      var overtimeMinutes = parseInt(row[13], 10) || 0;
+      var overtimeLabel = String(row[14] || formatMinutesAsDuration(overtimeMinutes) || '');
+
+      rows.push({
+        no: rows.length + 1,
         tanggal: row[2] || '-',
         nama: found.nama,
         jabatan: found.jabatan,
         jamMasuk: row[3] || '-',
         jamKeluar: row[4] || '-',
-        shift: row[12] || '-',
-        status: row[9] || 'Hadir'
-      };
+        shift: rowShift || '-',
+        status: status,
+        telatMenit: lateMinutes,
+        lemburMenit: overtimeMinutes,
+        lemburLabel: overtimeLabel || '-'
+      });
+
+      var entry = ensureSummaryEntry(uid, found.nama, found.jabatan, found.shift || rowShift || '-');
+      entry.totalHadir += 1;
+      if (isLate) {
+        entry.totalTelat += 1;
+        entry.totalMenitTelat += lateMinutes;
+      } else {
+        entry.tepatWaktu += 1;
+      }
+      entry.totalLemburMenit += overtimeMinutes;
     });
+
+    var permitRows = [];
+    permits.forEach(function(pRow) {
+      if (!pRow || !pRow[2] || String(pRow[2]).indexOf(month) !== 0) return;
+      var uid = String(pRow[1] || '');
+      var found = userMap[uid] || { nama: 'Anonim', jabatan: '-', shift: '' };
+      if (normalizedShiftFilter && String(found.shift || '').trim().toLowerCase() !== normalizedShiftFilter) return;
+
+      var jenis = String(pRow[3] || '-').trim();
+      var alasan = String(pRow[4] || '-').trim();
+      var approvalStatus = String(pRow[5] || 'Menunggu').trim();
+      var lampiran = String(pRow[6] || '').trim();
+
+      permitRows.push({
+        no: permitRows.length + 1,
+        tanggal: String(pRow[2] || '-'),
+        nama: found.nama,
+        jabatan: found.jabatan,
+        jenis: jenis,
+        alasan: alasan,
+        status: approvalStatus,
+        lampiran: lampiran
+      });
+
+      if (approvalStatus.toLowerCase() === 'disetujui') {
+        var entry = ensureSummaryEntry(uid, found.nama, found.jabatan, found.shift || '-');
+        var jenisLower = jenis.toLowerCase();
+        if (jenisLower.indexOf('sakit') >= 0) {
+          entry.totalSakit += 1;
+        } else if (jenisLower.indexOf('cuti') >= 0) {
+          entry.totalCuti += 1;
+        } else {
+          entry.totalIzin += 1;
+        }
+      }
+    });
+
+    var totals = {
+      totalPegawai: 0,
+      totalHadir: 0,
+      tepatWaktu: 0,
+      totalTelat: 0,
+      totalMenitTelat: 0,
+      totalSakit: 0,
+      totalIzin: 0,
+      totalCuti: 0,
+      totalLemburMenit: 0,
+      totalLemburLabel: '-'
+    };
+
+    var summary = summaryOrder.map(function(key, idx) {
+      var item = summaryMap[key];
+      item.no = idx + 1;
+      item.totalLemburLabel = formatMinutesAsDuration(item.totalLemburMenit) || '-';
+
+      totals.totalPegawai += 1;
+      totals.totalHadir += item.totalHadir;
+      totals.tepatWaktu += item.tepatWaktu;
+      totals.totalTelat += item.totalTelat;
+      totals.totalMenitTelat += item.totalMenitTelat;
+      totals.totalSakit += item.totalSakit;
+      totals.totalIzin += item.totalIzin;
+      totals.totalCuti += item.totalCuti;
+      totals.totalLemburMenit += item.totalLemburMenit;
+
+      return item;
+    });
+
+    totals.totalLemburLabel = formatMinutesAsDuration(totals.totalLemburMenit) || '-';
 
     return {
       success: true,
       month: month,
+      shiftFilter: String(shiftFilter || '').trim(),
       letterhead: {
         namaInstansi: settings.kop_nama_instansi || '',
         namaUnit: settings.kop_nama_unit || '',
@@ -586,7 +751,11 @@ function getMonthlyAttendanceReport(month) {
         radius: settings.radius || '',
         points: getOfficePointsFromSettings(settings)
       },
+      summary: summary,
+      totals: totals,
+      schedule: getMonthlyWorkingDayStats(month, settings),
       rows: rows,
+      permits: permitRows,
       total: rows.length,
       generatedAt: Utilities.formatDate(new Date(), getSS().getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm:ss')
     };
@@ -783,6 +952,140 @@ function sanitizeShiftData(shifts) {
   }).filter(function(shift) {
     return shift.in && shift.out;
   });
+}
+
+function sanitizeActiveDays(days) {
+  var list = Array.isArray(days) ? days : [];
+  var seen = {};
+  var cleaned = [];
+  list.forEach(function(d) {
+    var num = parseInt(d, 10);
+    if (!isNaN(num) && num >= 0 && num <= 6 && !seen[num]) {
+      seen[num] = true;
+      cleaned.push(num);
+    }
+  });
+  cleaned.sort(function(a, b) { return a - b; });
+  return cleaned;
+}
+
+function getActiveDaysFromSettings(settings) {
+  if (!settings || settings.active_days === undefined || settings.active_days === null || settings.active_days === '') {
+    // Backward-compatible: jika belum diatur, semua hari dianggap aktif.
+    return [0, 1, 2, 3, 4, 5, 6];
+  }
+  try {
+    var parsed = JSON.parse(settings.active_days);
+    return sanitizeActiveDays(parsed);
+  } catch (e) {
+    return [0, 1, 2, 3, 4, 5, 6];
+  }
+}
+
+function sanitizeHolidays(holidays) {
+  var seen = {};
+  var cleaned = [];
+  (holidays || []).forEach(function(item) {
+    var dateStr = String((item && item.date) || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || seen[dateStr]) return;
+    seen[dateStr] = true;
+    cleaned.push({
+      date: dateStr,
+      name: String((item && item.name) || 'Hari Libur').trim() || 'Hari Libur'
+    });
+  });
+  cleaned.sort(function(a, b) {
+    return a.date.localeCompare(b.date);
+  });
+  return cleaned;
+}
+
+function getHolidaysFromSettings(settings) {
+  if (!settings || !settings.holidays) return [];
+  try {
+    return sanitizeHolidays(JSON.parse(settings.holidays) || []);
+  } catch (e) {
+    return [];
+  }
+}
+
+function getDayScheduleInfo(dateStr, settings) {
+  var dayLabels = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  var parts = String(dateStr || '').split('-');
+  var dt = (parts.length === 3)
+    ? new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1, parseInt(parts[2], 10))
+    : new Date();
+  var dayOfWeek = dt.getDay();
+  var dayLabel = dayLabels[dayOfWeek] || '';
+
+  var holidays = getHolidaysFromSettings(settings);
+  var foundHoliday = holidays.find(function(h) { return h.date === dateStr; }) || null;
+  if (foundHoliday) {
+    return {
+      isWorkingDay: false,
+      isHoliday: true,
+      isNonWorkingDay: false,
+      holidayName: foundHoliday.name,
+      dayOfWeek: dayOfWeek,
+      dayLabel: dayLabel,
+      reason: 'Hari libur (' + foundHoliday.name + ').'
+    };
+  }
+
+  var activeDays = getActiveDaysFromSettings(settings);
+  if (activeDays.indexOf(dayOfWeek) === -1) {
+    return {
+      isWorkingDay: false,
+      isHoliday: false,
+      isNonWorkingDay: true,
+      holidayName: '',
+      dayOfWeek: dayOfWeek,
+      dayLabel: dayLabel,
+      reason: 'Hari ' + dayLabel + ' bukan hari kerja aktif.'
+    };
+  }
+
+  return {
+    isWorkingDay: true,
+    isHoliday: false,
+    isNonWorkingDay: false,
+    holidayName: '',
+    dayOfWeek: dayOfWeek,
+    dayLabel: dayLabel,
+    reason: ''
+  };
+}
+
+function getMonthlyWorkingDayStats(month, settings) {
+  var parts = String(month || '').split('-');
+  if (parts.length !== 2) {
+    return { workingDays: 0, holidayDays: 0, activeDays: getActiveDaysFromSettings(settings) };
+  }
+  var year = parseInt(parts[0], 10);
+  var monthIndex = parseInt(parts[1], 10) - 1;
+  var daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  var activeDays = getActiveDaysFromSettings(settings);
+  var holidays = getHolidaysFromSettings(settings);
+  var holidayMap = {};
+  holidays.forEach(function(h) { holidayMap[h.date] = h.name; });
+
+  var workingDays = 0;
+  var holidayDays = 0;
+  for (var d = 1; d <= daysInMonth; d++) {
+    var dateStr = year + '-' + String(monthIndex + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+    var dow = new Date(year, monthIndex, d).getDay();
+    if (holidayMap[dateStr]) {
+      holidayDays += 1;
+    } else if (activeDays.indexOf(dow) !== -1) {
+      workingDays += 1;
+    }
+  }
+
+  return {
+    workingDays: workingDays,
+    holidayDays: holidayDays,
+    activeDays: activeDays
+  };
 }
 
 function resolveShiftMeta(nowTime, settings, assignedShiftName) {
@@ -1107,6 +1410,23 @@ function extractShiftFromStatus(status) {
   return match ? String(match[1]).trim() : '';
 }
 
+function extractLateMinutesFromStatus(status) {
+  var text = String(status || '');
+  var matchJam = text.match(/telat\s+(\d+)\s*jam(?:\s+(\d+)\s*menit)?/i);
+  if (matchJam) {
+    var jam = parseInt(matchJam[1], 10) || 0;
+    var menit = parseInt(matchJam[2], 10) || 0;
+    return (jam * 60) + menit;
+  }
+
+  var matchMenit = text.match(/telat\s+(\d+)\s*menit/i);
+  if (matchMenit) {
+    return parseInt(matchMenit[1], 10) || 0;
+  }
+
+  return 0;
+}
+
 function extractOvertimeFromStatus(status) {
   var text = String(status || '');
   var result = { minutes: 0, label: '' };
@@ -1382,6 +1702,190 @@ function isAdminUser(userId) {
     }
   }
   return false;
+}
+
+function findUserRowById_(userId) {
+  var users = getSheetData('Users');
+  for (var i = 1; i < users.length; i++) {
+    if (String(users[i][0]) == String(userId)) {
+      return {
+        id: String(users[i][0]),
+        nama: String(users[i][1] || 'Pegawai'),
+        jabatan: String(users[i][2] || '-'),
+        phone: String(users[i][3] || ''),
+        role: String(users[i][4] || 'pegawai'),
+        password: String(users[i][5] || ''),
+        shift: String(users[i][6] || ''),
+        attendanceMode: sanitizeAttendanceMode(users[i][7])
+      };
+    }
+  }
+  return null;
+}
+
+function generateEmployeeQr(adminUserId, targetUserId) {
+  try {
+    if (!isAdminUser(adminUserId)) {
+      return { success: false, message: 'Hanya admin yang dapat membuat kartu QR pegawai.' };
+    }
+    var emp = findUserRowById_(targetUserId);
+    if (!emp) {
+      return { success: false, message: 'Data pegawai tidak ditemukan.' };
+    }
+
+    var payloadObj = {
+      type: 'employee_kiosk',
+      uid: String(emp.id)
+    };
+    var payload = Utilities.base64EncodeWebSafe(JSON.stringify(payloadObj));
+    var signatureBytes = Utilities.computeHmacSha256Signature(payload, getQrSecret_());
+    var signature = Utilities.base64EncodeWebSafe(signatureBytes);
+
+    return {
+      success: true,
+      token: payload + '.' + signature,
+      employee: {
+        id: emp.id,
+        nama: emp.nama,
+        jabatan: emp.jabatan
+      }
+    };
+  } catch (e) {
+    return { success: false, message: e.toString() };
+  }
+}
+
+function validateEmployeeQrToken(token) {
+  try {
+    var raw = String(token || '').trim();
+    var parts = raw.split('.');
+    if (parts.length !== 2) {
+      return { valid: false, message: 'Format kartu QR pegawai tidak valid.' };
+    }
+
+    var payload = parts[0];
+    var signature = parts[1];
+    var expectedBytes = Utilities.computeHmacSha256Signature(payload, getQrSecret_());
+    var expectedSignature = Utilities.base64EncodeWebSafe(expectedBytes);
+    if (signature !== expectedSignature) {
+      return { valid: false, message: 'Kartu QR pegawai tidak valid atau tidak terdaftar.' };
+    }
+
+    var json = Utilities.newBlob(Utilities.base64DecodeWebSafe(payload)).getDataAsString();
+    var data = JSON.parse(json || '{}');
+    if (data.type !== 'employee_kiosk' || !data.uid) {
+      return { valid: false, message: 'QR ini bukan kartu QR pegawai untuk Mode Kios.' };
+    }
+
+    return { valid: true, userId: String(data.uid) };
+  } catch (e) {
+    return { valid: false, message: 'Kartu QR tidak dapat diproses.' };
+  }
+}
+
+function submitKioskAttendanceByQr(adminUserId, type, employeeQrToken) {
+  try {
+    if (!isAdminUser(adminUserId)) {
+      return { success: false, message: 'Sesi admin kios tidak valid.' };
+    }
+
+    var attType = (String(type || '').toUpperCase() === 'OUT') ? 'OUT' : 'IN';
+    var validation = validateEmployeeQrToken(employeeQrToken);
+    if (!validation.valid) {
+      return { success: false, message: validation.message };
+    }
+
+    var emp = findUserRowById_(validation.userId);
+    if (!emp) {
+      return { success: false, message: 'Pegawai dari kartu QR ini tidak ditemukan.' };
+    }
+    if (emp.attendanceMode === 'disabled') {
+      return { success: false, message: 'Akses absensi untuk ' + emp.nama + ' sedang dinonaktifkan admin.' };
+    }
+
+    var settings = getSettings();
+    var points = getOfficePointsFromSettings(settings);
+    var primary = points[0] || { lat: 0, lng: 0 };
+
+    var res = processAttendance(attType, primary.lat, primary.lng, emp.id, '', {
+      requireSelfie: false,
+      bypassGps: true,
+      source: 'kiosk_qr'
+    });
+    res.employeeName = emp.nama;
+    res.employeeJabatan = emp.jabatan;
+    res.type = attType;
+    return res;
+  } catch (e) {
+    return { success: false, message: e.toString() };
+  }
+}
+
+function submitKioskAttendanceByCredentials(adminUserId, type, phone, password) {
+  try {
+    if (!isAdminUser(adminUserId)) {
+      return { success: false, message: 'Sesi admin kios tidak valid.' };
+    }
+
+    var attType = (String(type || '').toUpperCase() === 'OUT') ? 'OUT' : 'IN';
+    var cleanPhone = String(phone || '').trim();
+    var cleanPass = String(password || '');
+    if (!cleanPhone || !cleanPass) {
+      return { success: false, message: 'Nomor HP dan Password wajib diisi.' };
+    }
+
+    var users = getSheetData('Users');
+    var matched = null;
+    for (var i = 1; i < users.length; i++) {
+      if (String(users[i][3]).trim() === cleanPhone && String(users[i][5]) === cleanPass) {
+        matched = {
+          id: String(users[i][0]),
+          nama: String(users[i][1] || 'Pegawai'),
+          jabatan: String(users[i][2] || '-'),
+          attendanceMode: sanitizeAttendanceMode(users[i][7])
+        };
+        break;
+      }
+    }
+
+    if (!matched) {
+      return { success: false, message: 'Nomor HP atau Password pegawai salah!' };
+    }
+    if (matched.attendanceMode === 'disabled') {
+      return { success: false, message: 'Akses absensi untuk ' + matched.nama + ' sedang dinonaktifkan admin.' };
+    }
+
+    var settings = getSettings();
+    var points = getOfficePointsFromSettings(settings);
+    var primary = points[0] || { lat: 0, lng: 0 };
+
+    var res = processAttendance(attType, primary.lat, primary.lng, matched.id, '', {
+      requireSelfie: false,
+      bypassGps: true,
+      source: 'kiosk_pin'
+    });
+    res.employeeName = matched.nama;
+    res.employeeJabatan = matched.jabatan;
+    res.type = attType;
+    return res;
+  } catch (e) {
+    return { success: false, message: e.toString() };
+  }
+}
+
+function verifyAdminPassword(adminUserId, password) {
+  try {
+    var emp = findUserRowById_(adminUserId);
+    if (!emp || emp.role.toLowerCase() !== 'admin') {
+      return { success: false, message: 'Akun admin tidak valid.' };
+    }
+    if (String(emp.password) !== String(password || '')) {
+      return { success: false, message: 'Password admin salah.' };
+    }
+    return { success: true };
+  } catch (e) {
+    return { success: false, message: e.toString() };
+  }
 }
 
 function countTodayAttendance_() {

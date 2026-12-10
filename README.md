@@ -1,9 +1,8 @@
-# 📍 Aplikasi Presensi Pro v2
+# 📍 Aplikasi Presensi Pegawai Pro V2
 
-**Aplikasi Presensi Pegawai Berbasis Lokasi (GPS) dan Selfie**
-Presensi Pro v2 adalah sistem absensi modern yang dirancang menggunakan Google Apps Script sebagai Backend dan antarmuka HTML/Tailwind CSS yang responsif. Sistem ini memvalidasi kehadiran pegawai berdasarkan titik koordinat (radius kantor / Multi Kantor) dan menyertakan bukti foto *selfie* real-time Masuk dan Pulang.
+**Sistem Absensi Pegawai Modern Gratis Berbasis Google Sheets & Google Apps Script**
 
-## 📸 Screenshots
+Aplikasi ini memudahkan kantor, sekolah, UMKM, maupun instansi untuk mencatat kehadiran pegawai menggunakan **GPS (Multi-Cabang)**, **Selfie Kamera**, **QR Code**, hingga **Mode Kios Kantor** (absen bersama di 1 perangkat tanpa HP pribadi). Semua data tersimpan otomatis di Google Sheets dan foto tersimpan di Google Drive milik Anda sendiri—**tanpa biaya sewa server/hosting bulanan**.
 
 <div align="center">
   <img src="assets/Dashboard%20Pegawai.webp" width="45%" alt="Dashboard Pegawai">
@@ -11,152 +10,203 @@ Presensi Pro v2 adalah sistem absensi modern yang dirancang menggunakan Google A
   <img src="assets/Menu%20Setup%20Lokasi%20kantor%20dan%20Radius.webp" width="30%" alt="Setup Lokasi">
   <img src="assets/Menu%20kelola%20Pegawai.webp" width="30%" alt="Kelola Pegawai">
   <img src="assets/Menu%20Log%20Absensi.webp" width="30%" alt="Log Absensi">
-  
 </div>
-![alt text](image.png)
 
 ---
 
-## 🌟 Fitur Utama
-- **🌍 Validasi Geolokasi (Multi Point Geofencing)**: Menolak absen jika posisi pegawai berada di luar radius kantor manapun. Sistem kini otomatis mendeteksi jarak terdekat pegawai ke seluruh cabang kantor yang didaftarkan.
-- **📸 Selfie Capture (Native)**: Menggunakan akses kamera native dari smartphone untuk bypass isu keamanan *iframe* pada browser modern.
-- **🗺️ Peta Interaktif**: Ditenagai oleh **Leaflet.js** untuk menampilkan posisi *real-time* pegawai dan visualisasi area kantor (radius lingkaran).
-- **👥 Manajemen Multi-Role**: Pemisahan hak akses antara **Admin** dan **Pegawai**.
-- **⚙️ Pengaturan Dinamis**: Admin dapat menggeser pin lokasi kantor di peta dan mengubah radius toleransi langsung dari antarmuka web, tanpa perlu coding.
-- **📊 Laporan Real-Time**: Data kehadiran tersinkronisasi secara otomatis ke Google Sheets.
-- **🔍 Filter Absensi**: Memudahkan admin untuk menyaring riwayat log absensi berdasarkan Tanggal atau Bulan.
+## 🆚 Apa yang Baru di V2 Dibanding V1?
 
+Versi 2 hadir untuk menjawab kebutuhan nyata di lapangan yang belum ada di V1:
+
+| Fitur | Presensi V1 | Presensi V2 |
+|---|---|---|
+| **Laporan & Export** | Hanya lihat log di layar / cetak sederhana | **Rekap Bulanan per Pegawai**, **Export PDF** (Kop Surat + Rekap + Log + Tanda Tangan), dan **Export Excel (`.xlsx` 3 Sheet)** |
+| **Lokasi GPS Kantor** | Hanya 1 titik lokasi kantor | **Multi-Lokasi GPS** — bisa daftarkan banyak cabang/titik kantor dengan radius berbeda |
+| **Izin / Sakit / Cuti** | Masih sering error saat pengajuan | **Diperbaiki & Lengkap** — pengajuan Sakit/Izin/Cuti + upload foto bukti ke Drive + menu Approval Admin (Setujui/Tolak) |
+| **Jam Kerja & Hari Libur** | Belum ada jam baku & pengaturan hari | **Jam Masuk/Pulang + Toleransi Telat + Hari Aktif Kerja (Sen–Min) + Daftar Tanggal Merah/Libur** (bisa blokir absen saat libur atau catat hadir libur) |
+| **Shift & Lembur** | Belum mendukung jadwal bergilir | **Multi-Shift** (assign per pegawai atau deteksi otomatis) + **Hitung Lembur Otomatis** saat absen keluar |
+| **Absensi Tanpa HP Pribadi** | Wajib HP pribadi & selfie | **Absensi QR Code Dinamis** + **Mode Kios Kantor** (1 tablet/HP/laptop bersama di kantor dengan **Scan Kartu QR Pegawai** atau input **No HP & Password**) |
+| **Folder Foto Google Drive** | Harus copy-paste ID Folder manual | **Otomatis** membuat folder `Presensi_App_Data` di Google Drive Anda |
 
 ---
 
-## 🛠️ Tech Stack
-* **Frontend**: HTML5, Vanilla JavaScript, Tailwind CSS (via CDN), FontAwesome, Leaflet.js, jsPDF (AutoTable)
-* **Backend**: Google Apps Script
-* **Database**: Google Sheets
-* **Storage**: Google Drive (untuk penyimpanan foto selfie)
+## 🌟 Ringkasan 6 Fitur Unggulan V2
 
+1. **📊 Export PDF/Excel + Rekap Bulanan Siap Serah ke Atasan**
+   - Lihat rekap bulanan per pegawai langsung di aplikasi (Total Hadir, Tepat Waktu, Telat, Menit Telat, Sakit, Izin, Cuti, dan Total Lembur).
+   - Export ke **PDF** lengkap dengan Kop Surat, logo instansi, rekap per pegawai, log harian, dan kolom tanda tangan pimpinan.
+   - Export ke **Excel (`.xlsx`)** otomatis terbagi jadi 3 sheet rapi: `Rekap Bulanan`, `Log Harian`, dan `Izin & Cuti`.
+2. **🌍 Multi-Lokasi GPS (Multi-Cabang)**
+   - Cocok untuk perusahaan dengan lebih dari 1 cabang/lokasi kerja. Sistem otomatis mendeteksi jarak terdekat pegawai ke seluruh titik kantor yang didaftarkan.
+3. **📝 Pengajuan Izin, Sakit, & Cuti + Approval Admin**
+   - Pegawai cukup pilih jenis (`Sakit`, `Izin`, `Cuti`), tanggal, alasan, dan unggah foto surat dokter/bukti. Admin dapat menyetujui atau menolak dari tab **Izin**.
+4. **📅 Setting Jam Kerja, Status Telat, Hari Aktif & Hari Libur**
+   - Atur jam masuk/pulang utama, toleransi keterlambatan (menit), hari operasional kantor (`Sen`–`Min`), serta daftar tanggal merah/cuti bersama.
+   - Admin bebas memilih: blokir absensi saat hari libur, atau tetap izinkan dengan status otomatis `Hadir (Libur)` tanpa dihitung terlambat.
+5. **🔄 Multi-Shift & Perhitungan Lembur Otomatis**
+   - Buat beberapa jadwal shift (misal Shift Pagi, Siang, Malam), tetapkan ke masing-masing pegawai atau biarkan deteksi otomatis. Lembur otomatis tercatat saat absen keluar melewati jam pulang shift.
+6. **📱 Absensi QR Code + Mode Kios Kantor**
+   - **Mode QR Admin**: Admin menampilkan QR dinamis (berubah otomatis tiap 2 menit) untuk discan pegawai.
+   - **Mode Kios Kantor**: Cukup 1 perangkat bersama di pintu masuk kantor. Pegawai yang tidak membawa/punya HP pribadi cukup **scan Kartu QR Pegawai** (bisa dicetak dari menu Pegawai) atau ketik **No HP & Password** di layar kios. Keluar dari mode kios terkunci password admin.
 
-## 🚀 Panduan Instalasi (Deployment)
+---
 
-### Frontend Vercel / Netlify
+## 🛠️ Panduan Setup dari Nol (Versi Orang Awam — Tanpa Coding)
 
-Folder `frontend/` berisi launcher static yang dapat di-deploy ke Vercel atau Netlify. Backend tetap menggunakan Google Apps Script karena aplikasi utama memakai `google.script.run`.
+Anda **tidak perlu paham coding** dan **tidak perlu beli hosting**. Cukup siapkan:
+- Laptop/PC dan koneksi internet.
+- 1 akun **Google / Gmail** (disarankan akun khusus kantor/admin).
 
-1. Buka `frontend/config.js` dan isi `window.PRESENSI_GAS_URL` dengan URL Web App Apps Script yang berakhiran `/exec`.
-2. Di Vercel, pilih Root Directory `frontend` dan Framework Preset `Other`.
-3. Di Netlify, gunakan folder `frontend` sebagai publish directory.
-4. Launcher akan membuka Web App GAS di tab yang sama agar kamera dan GPS tetap mendapatkan permission penuh.
+Ikuti 4 langkah mudah di bawah ini secara berurutan:
 
-Ikuti langkah-langkah di bawah ini untuk menginstal dan menggunakan aplikasi ini.
+---
 
-### 1. Persiapan Database (Google Sheets)
-1. Buat **Google Sheets** baru.
-2. Buat 4 Sheet (Tab) di bawahnya dengan penamaan persis seperti ini:
+### Langkah 1: Buat Database di Google Sheets
+
+1. Buka [Google Sheets](https://sheets.google.com) lalu klik **Blank spreadsheet (Spreadsheet baru)**.
+2. Beri nama file di pojok kiri atas, misalnya: `Database Presensi V2`.
+3. Di bagian bawah layar, buat **4 tab (sheet)** dengan nama **persis** (perhatikan huruf besar/kecil):
    - `Users`
    - `Attendance`
    - `Permits`
    - `Settings`
-3. Buat Header di Baris 1 untuk masing-masing Sheet:
-   - **Users**: `id_user` | `nama` | `jabatan` | `nomor_hp` | `password` | `role` | `foto`
-   - **Attendance**: `id_absen` | `id_user` | `tanggal` | `jam_masuk` | `jam_keluar` | `lat_in` | `lng_in` | `lat_out` | `lng_out` | `status` | `photoIn` | `photoOut`
-   - **Permits**: `  id_izin` | `id_user` | `tanggal` | `jenis` | `alasan` | `lampiran` | `status_approval`
-   - **Settings**: `key` | `value`
-4. Di Sheet **Settings**, isi data default di baris 2, 3, dan 4:
-   - Baris 2: Kolom A (`office_lat`), Kolom B (``)
-   - Baris 3: Kolom A (`office_lng`), Kolom B (``)
-   - Baris 4: Kolom A (`radius`), Kolom B (`100`)
-5. Di Sheet **Users**, masukkan satu akun Admin default:
-   - Baris 2: `1` | `Admin` | `Admin` | `0812345678` | `admin` | `admin` | *(kosongkan)*
+4. Isi **Baris 1 (Header)** pada masing-masing sheet persis seperti tabel berikut:
 
-### 2. Persiapan Folder Google Drive
-1. Buat sebuah Folder di Google Drive (misal: `Foto_Presensi`).
-2. Buka folder tersebut, dan perhatikan URL di browser Anda.
-3. Copy ID Folder-nya (Karakter panjang setelah `folders/`).
-4. Simpan ID Folder ini, Anda akan memasukkannya ke dalam kode Google Apps Script.
+#### A. Sheet `Users`
+| A | B | C | D | E | F | G | H |
+|---|---|---|---|---|---|---|---|
+| `id_user` | `nama` | `jabatan` | `nomor_hp` | `role` | `password` | `shift` | `attendance_mode` |
 
-### 3. Deploy Google Apps Script
-1. Dari Google Sheets, klik menu **Extensions > Apps Script**.
-2. Ubah nama project di pojok kiri atas menjadi "Sistem Presensi v1".
-3. Di panel sebelah kiri, buat dua file:
-   - `Code.gs` (file Script bawaan)
-   - `Index.html` (tambahkan file dengan klik tombol `+` > HTML)
-4. Copy-paste *source code* backend ke `Code.gs`.
-   - **PENTING**: Pada file `Code.gs`, cari variabel `DRIVE_FOLDER_ID` dan ganti nilainya dengan **ID Folder Google Drive** yang Anda copy pada langkah ke-2.
-5. Copy-paste *source code* frontend ke `Index.html`.
-6. Klik **Save** (Ctrl+S / Cmd+S).
+Lalu isi **Baris 2** sebagai akun Admin pertama Anda (contoh):
+| A | B | C | D | E | F | G | H |
+|---|---|---|---|---|---|---|---|
+| `1` | `Admin Utama` | `Administrator` | `0812345678` | `admin` | `admin123` | *(kosongkan)* | `normal` |
 
-### 4. Publikasi & Otorisasi
-1. Klik tombol biru **Deploy** di pojok kanan atas, lalu pilih **New deployment**.
-2. Pada ikon gerigi (Select type), centang **Web app**.
-3. Isi kolom:
-   - Description: `v1 Release`
-   - Execute as: **Me** (Penting: Harus akun Anda sendiri).
-   - Who has access: **Anyone** (Agar pegawai bisa mengakses tanpa login akun Google).
-4. Klik **Deploy**.
-5. Akan muncul pop-up **Authorize access**. Klik **Review Permissions** dan pilih akun Google Anda.
-6. (Jika muncul peringatan "*Google hasn't verified this app*"), klik **Advanced** > **Go to Sistem Presensi v1 (unsafe)**.
-7. Klik **Allow**.
-8. Salin **Web app URL**. URL ini adalah link aplikasi yang akan Anda bagikan ke pegawai.
+> **Penting:** Pastikan kolom **E** adalah `role` (`admin` atau `pegawai`) dan kolom **F** adalah `password`.
+
+#### B. Sheet `Attendance`
+Isi Baris 1 saja (baris 2 dst. akan terisi otomatis oleh aplikasi):
+| A | B | C | D | E | F | G | H | I | J | K | L | M | N | O | P | Q |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `id_absen` | `id_user` | `tanggal` | `jam_masuk` | `jam_keluar` | `lat_in` | `lng_in` | `lat_out` | `lng_out` | `status` | `photoIn` | `photoOut` | `shift` | `lembur_menit` | `lembur_label` | `pulang_cepat_menit` | `pulang_cepat_label` |
+
+#### C. Sheet `Permits`
+Isi Baris 1 saja:
+| A | B | C | D | E | F | G |
+|---|---|---|---|---|---|---|
+| `id_izin` | `id_user` | `tanggal` | `jenis` | `alasan` | `status_approval` | `lampiran` |
+
+#### D. Sheet `Settings`
+Isi Baris 1 sampai Baris 4:
+| A | B |
+|---|---|
+| `key` | `value` |
+| `office_lat` | `-6.200000` |
+| `office_lng` | `106.816666` |
+| `radius` | `100` |
+
+> *Catatan: Koordinat di atas hanya nilai awal. Nanti Anda tinggal geser pin di peta langsung dari dalam aplikasi, tidak perlu edit manual di Sheets. Setting lainnya (jam kerja, shift, hari libur, kop surat, dll.) juga akan otomatis tersimpan di sheet ini.*
 
 ---
 
-## 📖 Panduan Penggunaan (Manual)
+### Langkah 2: Pasang Kode ke Google Apps Script
 
-### Akses Pegawai
-1. Buka Web App URL di browser HP (Sangat disarankan menggunakan Google Chrome atau Safari versi terbaru).
-2. Login menggunakan **Nomor HP** dan **Password** yang telah didaftarkan oleh admin.
-3. Izinkan (Allow) akses Lokasi/GPS saat browser meminta perizinan.
-4. **Absen Masuk**:
-   - Pastikan indikator berbunyi **"LOKASI VALID"** (Anda berada dalam area kantor).
-   - Klik **Absen Masuk**.
-   - Sistem akan membuka kamera (Pilih kamera depan/selfie jika diminta).
-   - Ambil foto dan tekan Submit.
-5. **Absen Keluar**:
-   - Jika sudah waktunya pulang, lakukan langkah yang sama seperti di atas, namun tombol akan berubah menjadi **Absen Keluar**.
+1. Dari halaman Google Sheets tadi, klik menu di atas: **Extensions (Ekstensi) → Apps Script**.
+2. Akan terbuka tab baru. Klik judul *Untitled project* di kiri atas, ganti menjadi `Aplikasi Presensi V2`.
+3. Di panel kiri sudah ada file bernama **`Code.gs`**:
+   - Hapus semua tulisan bawaan di dalam `Code.gs`.
+   - Buka file [`Code.gs`](Code.gs) dari folder project ini, salin (*Copy*) seluruh isinya, lalu tempel (*Paste*) ke `Code.gs` di Apps Script.
+4. Sekarang buat file tampilan HTML:
+   - Klik ikon tanda **`+`** di sebelah tulisan *Files* (panel kiri) → pilih **HTML**.
+   - Ketik nama persis: **`Index`** (huruf `I` besar, otomatis jadi `Index.html`), lalu tekan Enter.
+   - Hapus semua tulisan bawaan di dalam `Index.html`.
+   - Buka file [`Index.html`](Index.html) dari folder project ini, salin (*Copy*) seluruh isinya, lalu tempel (*Paste*) ke `Index.html` di Apps Script.
+5. Klik ikon **Simpan (💾)** atau tekan `Ctrl + S`.
 
-### Akses Admin
-1. Login menggunakan akun Role `admin` (Contoh default: No HP `0812345678`, Password `admin`).
-2. Di bagian bawah layar, terdapat 5 menu navigasi:
-   - 🏠 **Home**: Sama seperti antarmuka pegawai, digunakan jika admin ingin absen.
-   - ⚙️ **Setting**: Digunakan untuk mengatur titik koordinat GPS kantor. Geser ikon 🏢 pada peta atau klik titik mana saja, atur besaran radius (meter), lalu klik **SIMPAN**.
-   - 👥 **Pegawai**: Digunakan untuk menambah, mengedit, atau menghapus data pegawai dan akun loginnya.
-   - 🕐 **Log**: Melihat log laporan riwayat kehadiran semua orang, yang dilengkapi dengan filter Tanggal/Bulan, serta tombol **Cetak PDF** untuk mengekspor laporan.
-   - ⏻ **Keluar**: Logout dari aplikasi.
+> **Info Folder Foto:** Anda **tidak perlu** setting ID Folder Google Drive. Saat pertama kali ada pegawai yang selfie atau upload surat izin, sistem otomatis membuat folder bernama **`Presensi_App_Data`** di Google Drive Anda.
 
 ---
 
-## 🆕 Update Terbaru (Changelog)
-![alt text](image-1.png)
----
+### Langkah 3: Publikasikan Aplikasi (Deploy Web App)
 
-## 📱 Integrasi WebViewer (Kodular / App Inventor)
-
-Panduan lengkap permission kamera, GPS, file chooser, dan konfigurasi WebView tersedia di [APK_DEPLOYMENT.md](APK_DEPLOYMENT.md).
-
-Jika Anda membungkus Web App ini ke dalam aplikasi Android menggunakan platform seperti **Kodular**, **App Inventor**, atau **Niotron**, dan mendapati **Kamera tidak terbuka** saat tombol absen diklik, ikuti langkah-langkah berikut:
-
-1. **Meminta Izin (Permissions) Kamera dan Lokasi**:  
-   Secara *default*, WebViewer di Kodular tidak memicu dialog izin Android secara otomatis. Anda harus memintanya secara manual menggunakan Blocks.
-   - Buka bagian **Blocks** di Kodular.
-   - Cari event **`when Screen1.Initialize do`**.
-   - Masukkan blok **`call Screen1.AskForPermission`**.
-   - Pada socket `permissionName`, pasangkan blok Teks kosong (`" "`) dan isi dengan persis: **`android.permission.CAMERA`**.
-   - Duplikat blok tersebut untuk meminta izin GPS dengan isi teks: **`android.permission.ACCESS_FINE_LOCATION`**.
-
-2. **Gunakan Ekstensi CustomWebView (Sangat Direkomendasikan)**:  
-   Komponen WebViewer bawaan Kodular memiliki limitasi di mana *trigger* untuk membuka File/Kamera dari HTML (`onShowFileChooser`) tidak berjalan pada banyak versi Android. 
-   - Silakan unduh ekstensi **CustomWebView** (oleh *vknow360*)https://github.com/vknow360/CustomWebView.git gratis di komunitas Kodular.
-   - Import ekstensi (*.aix*) tersebut ke project dan seret (*drag*) komponennya ke Screen.
-
-3. **Konfigurasi CustomWebView di Blocks**:  
-   - Saat *Screen1* diinisialisasi (setelah meminta izin), panggil blok **`call CustomWebView1.GoToUrl`** dan masukkan URL Web App presensi Anda.
-   - Pastikan juga Anda mengaktifkan pengaturan (Properties) `GrantPermissions` pada ekstensi tersebut jika tersedia, agar akses kamera dapat diteruskan langsung ke sistem operasi.
+1. Klik tombol biru **Deploy (Terapkan)** di pojok kanan atas → pilih **New deployment (Deployment baru)**.
+2. Klik ikon gerigi ⚙️ di sebelah *Select type* → centang **Web app (Aplikasi web)**.
+3. Isi pengaturan persis seperti ini:
+   - **Description**: `Presensi V2`
+   - **Execute as (Jalankan sebagai)**: **Me (Saya)** *(wajib akun Anda sendiri)*
+   - **Who has access (Yang memiliki akses)**: **Anyone (Siapa saja)** *(agar pegawai bisa buka tanpa harus login Google)*
+4. Klik tombol **Deploy**.
+5. Akan muncul jendela izin akses (**Authorize access**) → klik **Review permissions** → pilih akun Google Anda.
+6. Jika muncul layar peringatan *"Google hasn't verified this app"* (ini normal karena aplikasi buatan sendiri):
+   - Klik tulisan kecil **Advanced (Lanjutan)** di kiri bawah.
+   - Klik **Go to Aplikasi Presensi V2 (unsafe)**.
+   - Klik **Allow (Izinkan)**.
+7. Selesai! Akan muncul **Web app URL** (berakhiran `/exec`). **Copy link ini** — inilah alamat aplikasi presensi Anda yang bisa dibuka dari HP maupun laptop!
 
 ---
 
-## 🚨 Troubleshooting Umum
-* **Peta tidak muncul**: Pastikan koneksi internet stabil (Leaflet membutuhkan koneksi untuk memuat layer peta OpenStreetMap).
-* **Lokasi terus-menerus Invalid**: Pastikan GPS di HP dalam mode *High Accuracy*. Jika masih bermasalah, di luar ruangan biasanya sinyal GPS lebih akurat daripada di dalam gedung.
-* **Gagal menyimpan foto**: Pastikan ID Folder Google Drive di `Code.gs` sudah benar dan folder tersebut tidak penuh (kuota Drive masih tersedia).
+### Langkah 4: Pengaturan Awal Setelah Login
 
+1. Buka **Web app URL** yang tadi Anda copy di browser HP/laptop.
+2. Login memakai akun Admin yang dibuat di Langkah 1 (contoh: No HP `0812345678`, Password `admin123`).
+3. Buka menu **Setting** (ikon gerigi di bawah):
+   - **Titik Kantor & Radius**: Klik atau geser pin di peta ke lokasi kantor Anda, isi nama titik & radius (misal `100` meter). Jika punya beberapa cabang, klik **TAMBAH** untuk menambah titik lain, lalu klik **SIMPAN**.
+   - **Identitas Kop Surat**: Isi nama instansi/perusahaan, unit, alamat, kota, kontak, dan upload logo (opsional) → klik **SIMPAN KOP SURAT**.
+   - **Manajemen Jam Kerja, Hari Aktif, Libur, Shift & Lembur**:
+     - Isi Jam Masuk Utama, Jam Pulang Utama, dan Toleransi Keterlambatan.
+     - Tambah daftar shift bila ada jadwal bergilir.
+     - Pilih **Hari Kerja Aktif** (misal `Sen`–`Jum` atau `Sen`–`Sab`), tentukan apakah absen diblokir saat libur, dan tambahkan **Daftar Hari Libur / Tanggal Merah**.
+     - Aktifkan toggle **Fitur Lembur** atau **Mode QR Presensi** bila diperlukan.
+     - Klik **SIMPAN JAM KERJA**.
+4. Buka menu **Pegawai** → klik **+ Tambah** untuk mendaftarkan akun pegawai Anda.
 
+---
+
+### 🔄 Cara Update Jika Nanti Ada Perubahan Kode
+
+Jika suatu saat Anda mengganti isi `Code.gs` atau `Index.html` di Apps Script:
+1. Klik **Save (💾)**.
+2. Klik **Deploy → Manage deployments (Kelola deployment)**.
+3. Klik ikon **Pensil (Edit)** di pojok kanan atas.
+4. Pada bagian **Version**, pilih **New version (Versi baru)**.
+5. Klik **Deploy**. *(Link aplikasi Anda tidak akan berubah!)*
+
+---
+
+## 📖 Panduan Penggunaan Singkat
+
+### Untuk Pegawai (Pakai HP Pribadi)
+1. Buka link aplikasi di Chrome/Safari HP → login dengan **No HP** dan **Password**.
+2. Izinkan akses **Lokasi (GPS)** dan **Kamera** saat diminta browser.
+3. Pastikan status lokasi valid (di dalam radius kantor), lalu klik **ABSEN MASUK** (atau **ABSEN KELUAR** saat pulang) → ambil foto selfie (atau scan QR admin jika mode QR aktif).
+4. Untuk mengajukan sakit/izin/cuti, klik tombol **IZIN / SAKIT**, isi form, lampirkan foto bukti, lalu klik **Kirim**.
+
+### Untuk Admin (Rekap & Export Laporan)
+1. Buka menu **Log** di navigasi bawah.
+2. Pilih **Bulan** (dan **Shift** jika ingin memfilter shift tertentu).
+3. Gunakan 3 tombol di kanan:
+   - **Rekap**: melihat ringkasan kehadiran per pegawai langsung di layar.
+   - **PDF**: mencetak / menyimpan PDF resmi lengkap dengan Kop Surat, Rekap Bulanan, Log Harian, dan blok tanda tangan.
+   - **Excel**: mengunduh file `.xlsx` berisi 3 sheet (`Rekap Bulanan`, `Log Harian`, `Izin & Cuti`).
+
+### Cara Pakai Mode Kios Kantor (1 Perangkat Bersama Tanpa HP Pribadi)
+1. **Cetak Kartu QR Pegawai (opsional)**: Masuk ke menu **Pegawai** → klik ikon **QR** pada pegawai → klik **Cetak Kartu** (bisa dilaminating sebagai ID Card).
+2. **Aktifkan Layar Kios**: Login Admin di tablet/HP/laptop kantor → buka menu **Setting** → klik tombol **Mode Kios Kantor**.
+3. **Pegawai Absen**: Pilih **ABSEN MASUK** atau **ABSEN KELUAR**, lalu tinggal arahkan **Kartu QR Pegawai** ke kamera kios (atau pindah ke tab **No HP & Password** jika lupa bawa kartu).
+4. **Keluar dari Mode Kios**: Klik **Keluar Kios** di kanan atas dan masukkan **Password Admin**.
+
+---
+
+## 📱 Opsional: Launcher Vercel/Netlify & Bungkus APK Android
+
+- **Custom Domain (Vercel / Netlify)**: Folder [`frontend/`](frontend/) berisi halaman launcher statis. Cukup isi URL `/exec` Apps Script Anda di [`frontend/config.js`](frontend/config.js) lalu deploy folder `frontend` ke Vercel/Netlify.
+- **Jadi Aplikasi Android (APK)**: Jika ingin membungkus aplikasi ini ke Android via Kodular / App Inventor / Niotron, panduan lengkap perizinan kamera & GPS tersedia di [`APK_DEPLOYMENT.md`](APK_DEPLOYMENT.md).
+
+---
+
+## 🚨 Troubleshooting (Masalah Umum Pemula)
+
+- **Gagal login meski No HP & Password benar**: Cek sheet `Users` — pastikan **Kolom D = `nomor_hp`**, **Kolom E = `role`**, dan **Kolom F = `password`**. Jika nomor HP diawali `0` dan angka `0`-nya hilang di Google Sheets, ketik tanda petik satu di depan (misal `'0812345678`) atau format kolom D menjadi *Plain Text*.
+- **Peta tidak muncul / GPS terus invalid**: Pastikan koneksi internet stabil dan GPS HP dalam mode *Akurasi Tinggi (High Accuracy)*. Izinkan akses lokasi di pengaturan browser.
+- **Pop-up PDF / Cetak Kartu tidak terbuka**: Browser memblokir pop-up. Klik ikon pop-up terblokir di address bar browser lalu pilih *Always allow*.
+- **Perubahan kode tidak muncul di aplikasi**: Pastikan saat update Anda memilih **Manage deployments → Edit → New version** (bukan hanya klik Save).

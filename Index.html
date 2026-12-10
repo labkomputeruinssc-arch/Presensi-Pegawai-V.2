@@ -158,6 +158,14 @@
                 </div>
             </div>
 
+            <div id="holidayNoticeBanner" class="hidden bg-amber-50 border border-amber-200 rounded-2xl p-4 flex items-start gap-3">
+                <i class="fas fa-calendar-xmark text-amber-500 mt-0.5"></i>
+                <div>
+                    <p id="holidayNoticeTitle" class="text-xs font-black text-amber-800">Hari Libur</p>
+                    <p id="holidayNoticeDesc" class="text-[11px] text-amber-700 mt-0.5"></p>
+                </div>
+            </div>
+
             <div class="bg-indigo-600 p-8 rounded-[2.5rem] text-white text-center shadow-2xl relative overflow-hidden">
                 <div class="absolute -top-10 -right-10 w-40 h-40 bg-white/10 rounded-full blur-3xl"></div>
                 <p id="curDate" class="text-xs font-bold opacity-80 uppercase mb-1">...</p>
@@ -314,6 +322,34 @@
 
                 <div id="shiftList" class="space-y-2"></div>
 
+                <div class="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-4 space-y-3">
+                    <div>
+                        <p class="text-[10px] font-black text-indigo-700 uppercase tracking-wider">Hari Kerja Aktif</p>
+                        <p class="text-[10px] text-indigo-500">Pilih hari operasional kantor/instansi.</p>
+                    </div>
+                    <div id="activeDaysSelector" class="grid grid-cols-7 gap-1.5"></div>
+                    <label class="flex items-center justify-between gap-3 cursor-pointer pt-1">
+                        <div>
+                            <p class="text-[10px] font-black text-indigo-800 uppercase tracking-wider">Blokir Absensi Saat Libur</p>
+                            <p class="text-[10px] text-indigo-600">Jika mati, pegawai tetap bisa absen dan ditandai Hadir (Hari Libur).</p>
+                        </div>
+                        <input type="checkbox" id="blockHolidayAttendance" class="w-5 h-5 accent-indigo-600">
+                    </label>
+                </div>
+
+                <div class="bg-rose-50/70 border border-rose-100 rounded-2xl p-4 space-y-3">
+                    <div>
+                        <p class="text-[10px] font-black text-rose-700 uppercase tracking-wider">Daftar Hari Libur / Tanggal Merah</p>
+                        <p class="text-[10px] text-rose-500">Tambahkan tanggal merah atau cuti bersama.</p>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input type="date" id="holidayDateInput" class="bg-white rounded-xl px-3 py-2 text-xs font-bold outline-none border border-rose-100">
+                        <input type="text" id="holidayNameInput" placeholder="Keterangan (mis: Hari Raya)" class="bg-white rounded-xl px-3 py-2 text-xs font-bold outline-none border border-rose-100">
+                        <button type="button" onclick="addHolidayItem()" class="bg-rose-500 text-white px-3 py-2 rounded-xl text-[10px] font-black uppercase">+ Tambah Libur</button>
+                    </div>
+                    <div id="holidayList" class="space-y-2"></div>
+                </div>
+
                 <div class="bg-slate-50 border border-slate-200 rounded-2xl p-4 space-y-3">
                     <label class="flex items-center justify-between gap-3 cursor-pointer">
                         <div>
@@ -322,9 +358,14 @@
                         </div>
                         <input type="checkbox" id="qrAttendanceEnabled" class="w-5 h-5 accent-emerald-500">
                     </label>
-                    <button onclick="openAdminQrModal()" class="w-full bg-slate-900 text-white py-3 rounded-xl text-[10px] font-black uppercase tracking-wider">
-                        <i class="fas fa-qrcode mr-1"></i> Tampilkan QR Absensi (Admin)
-                    </button>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <button onclick="openAdminQrModal()" class="w-full bg-slate-900 text-white py-3 rounded-xl text-[10px] font-black uppercase tracking-wider">
+                            <i class="fas fa-qrcode mr-1"></i> Tampilkan QR (Admin)
+                        </button>
+                        <button onclick="openKioskMode()" class="w-full bg-indigo-600 text-white py-3 rounded-xl text-[10px] font-black uppercase tracking-wider shadow-sm">
+                            <i class="fas fa-tablet-screen-button mr-1"></i> Mode Kios Kantor
+                        </button>
+                    </div>
                 </div>
 
                 <div class="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
@@ -436,14 +477,60 @@
                         </select>
                     </div>
                 </div>
-                <div class="flex justify-between items-center pt-2">
-                    <button onclick="resetLogFilter()" class="text-[10px] font-bold text-red-400 underline">Reset
-                        Filter</button>
-                    <div class="flex items-center gap-2">
+                <div class="flex flex-wrap justify-between items-center gap-2 pt-2">
+                    <div class="flex items-center gap-3">
+                        <button onclick="resetLogFilter()" class="text-[10px] font-bold text-red-400 underline">Reset
+                            Filter</button>
                         <span id="logCount" class="text-[10px] font-bold text-gray-500">Total: 0 data</span>
-                        <button id="logExportButton" onclick="exportMonthlyAttendance()" class="bg-emerald-50 text-emerald-600 px-3 py-2 rounded-lg text-[10px] font-bold hover:bg-emerald-100"><i class="fas fa-file-export mr-1"></i> Export Bulanan</button>
+                    </div>
+                    <div id="logExportActions" class="flex flex-wrap items-center gap-2">
+                        <button id="logRecapButton" onclick="previewMonthlyRecap()" class="bg-indigo-50 text-indigo-600 px-3 py-2 rounded-lg text-[10px] font-bold hover:bg-indigo-100"><i class="fas fa-chart-pie mr-1"></i> Rekap</button>
+                        <button id="logExportButton" onclick="exportMonthlyAttendance('pdf')" class="bg-rose-50 text-rose-600 px-3 py-2 rounded-lg text-[10px] font-bold hover:bg-rose-100"><i class="fas fa-file-pdf mr-1"></i> PDF</button>
+                        <button id="logExportExcelButton" onclick="exportMonthlyAttendance('excel')" class="bg-emerald-50 text-emerald-600 px-3 py-2 rounded-lg text-[10px] font-bold hover:bg-emerald-100"><i class="fas fa-file-excel mr-1"></i> Excel</button>
                     </div>
                 </div>
+            </div>
+
+            <!-- Rekap Bulanan Per Pegawai (Admin) -->
+            <div id="monthlyRecapCard" class="hidden bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
+                <div class="p-4 border-b border-gray-100 flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <p class="text-[9px] font-black text-indigo-500 uppercase tracking-widest">Rekap Bulanan</p>
+                        <h3 id="monthlyRecapTitle" class="text-sm font-black text-gray-900">Periode -</h3>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="exportMonthlyAttendance('pdf')" class="bg-rose-50 text-rose-600 px-2.5 py-1.5 rounded-lg text-[10px] font-bold hover:bg-rose-100"><i class="fas fa-file-pdf mr-1"></i> PDF</button>
+                        <button onclick="exportMonthlyAttendance('excel')" class="bg-emerald-50 text-emerald-600 px-2.5 py-1.5 rounded-lg text-[10px] font-bold hover:bg-emerald-100"><i class="fas fa-file-excel mr-1"></i> Excel</button>
+                        <button onclick="closeMonthlyRecap()" class="bg-gray-100 text-gray-500 px-2.5 py-1.5 rounded-lg text-[10px] font-bold hover:bg-gray-200">Tutup</button>
+                    </div>
+                </div>
+                <div id="monthlyRecapStats" class="grid grid-cols-2 sm:grid-cols-4 gap-2 p-4 bg-slate-50/70 border-b border-gray-100"></div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs">
+                        <thead>
+                            <tr class="bg-indigo-950 text-white text-[10px] uppercase tracking-wider">
+                                <th class="py-2.5 px-3 text-left font-bold">No</th>
+                                <th class="py-2.5 px-3 text-left font-bold">Nama</th>
+                                <th class="py-2.5 px-3 text-left font-bold">Jabatan</th>
+                                <th class="py-2.5 px-2 text-center font-bold">Hadir</th>
+                                <th class="py-2.5 px-2 text-center font-bold">Tepat</th>
+                                <th class="py-2.5 px-2 text-center font-bold">Telat</th>
+                                <th class="py-2.5 px-2 text-center font-bold">Mnt Telat</th>
+                                <th class="py-2.5 px-2 text-center font-bold">Sakit</th>
+                                <th class="py-2.5 px-2 text-center font-bold">Izin</th>
+                                <th class="py-2.5 px-2 text-center font-bold">Cuti</th>
+                                <th class="py-2.5 px-3 text-center font-bold">Lembur</th>
+                            </tr>
+                        </thead>
+                        <tbody id="monthlyRecapBody">
+                            <tr>
+                                <td colspan="11" class="py-6 text-center text-gray-400 text-xs">Memuat rekap bulanan...</td>
+                            </tr>
+                        </tbody>
+                        <tfoot id="monthlyRecapFoot"></tfoot>
+                    </table>
+                </div>
+                <p class="px-4 py-2 text-[10px] text-gray-400">*Kolom Sakit, Izin, dan Cuti menghitung pengajuan yang sudah berstatus Disetujui.</p>
             </div>
 
             <!-- Tabel Log Absensi -->
@@ -641,11 +728,105 @@
         </div>
     </div>
 
+    <!-- MODAL: KARTU QR PEGAWAI (UNTUK MODE KIOS) -->
+    <div id="employeeQrModal" class="fixed inset-0 z-[740] bg-black/60 backdrop-blur-sm hidden items-center justify-center p-6">
+        <div class="bg-white w-full max-w-sm rounded-[2.5rem] p-6 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <p class="text-[10px] font-black text-indigo-500 uppercase tracking-widest">Kartu Kios Pegawai</p>
+                    <h3 id="empQrName" class="text-lg font-black text-gray-900">-</h3>
+                    <p id="empQrJabatan" class="text-xs text-gray-500">-</p>
+                </div>
+                <button onclick="closeEmployeeQrModal()" class="text-gray-400"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="bg-gray-50 rounded-2xl p-5 border border-gray-100 text-center">
+                <div id="empQrBox" class="min-h-[190px] flex items-center justify-center"></div>
+                <p class="text-[10px] text-gray-500 mt-3">Scan kartu QR ini pada perangkat <b>Mode Kios Kantor</b> untuk absen tanpa HP pribadi.</p>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <button onclick="printEmployeeQrCard()" class="py-3 rounded-xl bg-indigo-600 text-white text-[10px] font-black uppercase"><i class="fas fa-print mr-1"></i> Cetak Kartu</button>
+                <button onclick="closeEmployeeQrModal()" class="py-3 rounded-xl bg-gray-100 text-gray-600 text-[10px] font-black uppercase">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- FULLSCREEN: MODE KIOS KANTOR -->
+    <div id="kioskModal" class="fixed inset-0 z-[750] bg-slate-950 text-white hidden flex-col overflow-y-auto">
+        <div class="max-w-xl w-full mx-auto p-5 space-y-5 flex-1 flex flex-col">
+            <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-4">
+                <div>
+                    <span class="inline-block px-2.5 py-1 rounded-lg bg-indigo-500/20 text-indigo-300 text-[10px] font-black uppercase tracking-widest">Mode Kios Kantor</span>
+                    <p id="kioskDate" class="text-xs text-slate-400 mt-1">-</p>
+                </div>
+                <div class="text-right">
+                    <div id="kioskTime" class="text-2xl font-black tabular-nums">00:00:00</div>
+                    <button onclick="requestCloseKioskMode()" class="mt-1 text-[10px] font-bold text-rose-400 hover:text-rose-300"><i class="fas fa-lock mr-1"></i> Keluar Kios</button>
+                </div>
+            </div>
+
+            <!-- Pilih Masuk / Keluar -->
+            <div class="grid grid-cols-2 gap-3">
+                <button id="kioskTypeInBtn" onclick="setKioskAttType('IN')" class="py-4 rounded-2xl font-black text-sm bg-emerald-500 text-white shadow-lg transition-all">
+                    <i class="fas fa-sign-in-alt mr-1"></i> ABSEN MASUK
+                </button>
+                <button id="kioskTypeOutBtn" onclick="setKioskAttType('OUT')" class="py-4 rounded-2xl font-black text-sm bg-slate-800 text-slate-300 border border-white/10 transition-all">
+                    <i class="fas fa-sign-out-alt mr-1"></i> ABSEN KELUAR
+                </button>
+            </div>
+
+            <!-- Banner Hasil Absensi Kios -->
+            <div id="kioskResultBanner" class="hidden rounded-2xl p-4 text-center space-y-1">
+                <p id="kioskResultName" class="text-base font-black"></p>
+                <p id="kioskResultMsg" class="text-xs font-semibold opacity-90"></p>
+            </div>
+
+            <!-- Pilih Metode Input Kios -->
+            <div class="grid grid-cols-2 gap-2 bg-slate-900 p-1.5 rounded-2xl border border-white/10">
+                <button id="kioskMethodQrBtn" onclick="setKioskMethod('qr')" class="py-2.5 rounded-xl text-xs font-black bg-indigo-600 text-white transition-all">
+                    <i class="fas fa-qrcode mr-1"></i> Scan Kartu QR
+                </button>
+                <button id="kioskMethodPinBtn" onclick="setKioskMethod('pin')" class="py-2.5 rounded-xl text-xs font-black text-slate-400 transition-all">
+                    <i class="fas fa-keyboard mr-1"></i> No HP & Password
+                </button>
+            </div>
+
+            <!-- Panel Scan Kartu QR Pegawai -->
+            <div id="kioskPanelQr" class="bg-slate-900 rounded-3xl p-4 border border-white/10 space-y-3">
+                <div id="kioskQrReader" class="overflow-hidden rounded-2xl bg-black min-h-[240px] flex items-center justify-center text-xs text-slate-400">
+                    Mempersiapkan kamera kios...
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                    <p id="kioskScanHint" class="text-[11px] text-slate-400">Arahkan kartu QR pegawai ke kamera.</p>
+                    <button onclick="restartKioskScanner()" class="px-3 py-2 rounded-xl bg-white/10 text-[10px] font-black uppercase text-white shrink-0"><i class="fas fa-camera-rotate mr-1"></i> Muat Ulang</button>
+                </div>
+            </div>
+
+            <!-- Panel Input Manual (No HP + Password) -->
+            <div id="kioskPanelPin" class="hidden bg-slate-900 rounded-3xl p-5 border border-white/10 space-y-3">
+                <p class="text-xs text-slate-300 font-bold">Absen tanpa HP pribadi menggunakan akun pegawai:</p>
+                <input type="tel" id="kioskPhone" placeholder="Nomor HP Pegawai" class="w-full p-4 bg-slate-800 border border-white/10 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-500 text-white font-bold">
+                <input type="password" id="kioskPassword" placeholder="Password Pegawai" class="w-full p-4 bg-slate-800 border border-white/10 rounded-2xl outline-none focus:ring-2 focus:ring-indigo-500 text-white font-bold">
+                <button id="kioskPinSubmitBtn" onclick="submitKioskCredentials()" class="w-full py-4 rounded-2xl bg-indigo-600 text-white font-black text-sm shadow-lg active:scale-95 transition-all">
+                    KIRIM ABSENSI KIOS
+                </button>
+            </div>
+
+            <!-- Riwayat Kios Sesi Ini -->
+            <div class="bg-slate-900/70 rounded-3xl p-4 border border-white/10 space-y-2">
+                <p class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Aktivitas Kios Terakhir</p>
+                <div id="kioskRecentList" class="space-y-2 text-xs text-slate-300">
+                    <p class="text-[11px] text-slate-500 italic">Belum ada absensi pada sesi kios ini.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="toast" class="toast">Notifikasi...</div>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script>
         /** VARIABEL GLOBAL */
         let user = null;
@@ -659,6 +840,10 @@
         let permitTotalPages = 1;
         let selectedOfficeIndex = 0;
         let shiftData = [];
+        let activeDaysData = [1, 2, 3, 4, 5];
+        let activeDaysConfigured = false;
+        let holidayData = [];
+        let blockHolidayAttendance = false;
         let qrModeEnabled = false;
         let adminQrToken = '';
         let qrReaderInstance = null;
@@ -680,6 +865,8 @@
         window.onload = () => {
             startTime();
             initGPS();
+            renderActiveDaysSelector();
+            renderHolidayList();
 
             // Restore settings kantor dari cache
             const cachedOffice = localStorage.getItem('presensi_office_v3');
@@ -720,7 +907,15 @@
             if (user.role !== 'admin') {
                 document.getElementById('logTitle').innerText = 'Riwayat Presensi Saya';
                 document.getElementById('logStats').classList.add('hidden');
-                document.getElementById('logExportButton').classList.add('hidden');
+                const exportActions = document.getElementById('logExportActions');
+                if (exportActions) exportActions.classList.add('hidden');
+                const recapCard = document.getElementById('monthlyRecapCard');
+                if (recapCard) recapCard.classList.add('hidden');
+            } else {
+                document.getElementById('logTitle').innerText = 'Log Absensi';
+                document.getElementById('logStats').classList.remove('hidden');
+                const exportActions = document.getElementById('logExportActions');
+                if (exportActions) exportActions.classList.remove('hidden');
             }
 
             // Beri waktu browser merender container utama
@@ -1166,6 +1361,7 @@
                                 '<td class="py-3 px-3 text-gray-600">' + (u[6] || '-') + '<div class="mt-1"><span class="px-2 py-0.5 rounded-lg text-[8px] font-black uppercase ' + modeMeta.className + '">' + modeMeta.label + '</span></div></td>' +
                                 '<td class="py-3 px-3 text-center"><span class="px-2 py-1 rounded-lg text-[9px] font-black uppercase ' + roleBadge + '">' + u[4] + '</span></td>' +
                                 '<td class="py-3 px-3 text-center"><div class="flex gap-1 justify-center">' +
+                                '<button onclick="openEmployeeQrModal(\'' + u[0] + '\',\'' + String(u[1] || '').replace(/'/g, "\\'") + '\',\'' + String(u[2] || '-').replace(/'/g, "\\'") + '\')" title="Kartu QR Kios" class="w-7 h-7 bg-slate-100 text-slate-700 rounded-lg flex items-center justify-center"><i class="fas fa-qrcode text-[10px]"></i></button>' +
                                 '<button onclick="openUserModal(\'' + u[0] + '\',\'' + u[1] + '\',\'' + u[2] + '\',\'' + u[3] + '\',\'' + u[4] + '\',\'' + u[5] + '\',\'' + (u[6] || '') + '\',\'' + (u[7] || 'normal') + '\')" class="w-7 h-7 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center"><i class="fas fa-edit text-[10px]"></i></button>' +
                                 '<button onclick="deleteUserUI(\'' + u[0] + '\')" class="w-7 h-7 bg-red-50 text-red-600 rounded-lg flex items-center justify-center"><i class="fas fa-trash text-[10px]"></i></button>' +
                                 '</div></td></tr>';
@@ -1318,28 +1514,292 @@
             loadAttendanceLog(nextPage);
         }
 
-        function exportMonthlyAttendance() {
-            const month = document.getElementById('filterBulan').value;
-            if (!month) return showToast('Pilih bulan terlebih dahulu untuk export absensi.');
+        function getSelectedReportMonth() {
+            const monthInput = document.getElementById('filterBulan');
+            let month = monthInput ? String(monthInput.value || '').trim() : '';
+            if (!month) {
+                const now = new Date();
+                const yyyy = now.getFullYear();
+                const mm = String(now.getMonth() + 1).padStart(2, '0');
+                month = yyyy + '-' + mm;
+                if (monthInput) monthInput.value = month;
+            }
+            return month;
+        }
 
-            showToast('Menyiapkan export absensi bulanan...');
+        function fetchMonthlyReportData(callback) {
+            const month = getSelectedReportMonth();
+            const shiftFilter = (document.getElementById('filterShift') || {}).value || '';
+
             google.script.run
                 .withSuccessHandler(function (res) {
                     if (!res || !res.success) {
-                        showToast(res && res.message ? res.message : 'Gagal menyiapkan export absensi');
+                        showToast(res && res.message ? res.message : 'Gagal menyiapkan laporan bulanan');
                         return;
                     }
-
-                    openAttendancePrintWindow(res);
+                    callback(res);
                 })
                 .withFailureHandler(function () {
-                    showToast('Gagal menyiapkan export absensi');
+                    showToast('Gagal menyiapkan laporan bulanan');
                 })
-                .getMonthlyAttendanceReport(month);
+                .getMonthlyAttendanceReport(month, shiftFilter);
+        }
+
+        function previewMonthlyRecap() {
+            if (!user || user.role !== 'admin') return showToast('Fitur ini hanya untuk admin.');
+            showToast('Memuat rekap absensi bulanan...');
+            fetchMonthlyReportData(function (res) {
+                renderMonthlyRecap(res);
+                showToast('Rekap bulanan siap dilihat.');
+            });
+        }
+
+        function closeMonthlyRecap() {
+            const card = document.getElementById('monthlyRecapCard');
+            if (card) card.classList.add('hidden');
+        }
+
+        function renderMonthlyRecap(report) {
+            const card = document.getElementById('monthlyRecapCard');
+            const titleEl = document.getElementById('monthlyRecapTitle');
+            const statsEl = document.getElementById('monthlyRecapStats');
+            const bodyEl = document.getElementById('monthlyRecapBody');
+            const footEl = document.getElementById('monthlyRecapFoot');
+            if (!card || !bodyEl) return;
+
+            const monthLabel = formatMonthLabel(report.month);
+            const shiftText = report.shiftFilter ? (' • Shift: ' + report.shiftFilter) : '';
+            const schedText = (report.schedule && report.schedule.workingDays !== undefined)
+                ? (' • Hari Kerja: ' + report.schedule.workingDays + ' hari' + (report.schedule.holidayDays ? (' • Libur: ' + report.schedule.holidayDays + ' hari') : ''))
+                : '';
+            if (titleEl) titleEl.innerText = 'Periode ' + monthLabel + shiftText + schedText;
+
+            const totals = report.totals || {};
+            if (statsEl) {
+                statsEl.innerHTML = `
+                    <div class="bg-white p-3 rounded-xl border border-gray-100">
+                        <p class="text-[9px] font-bold text-gray-400 uppercase">Total Hadir</p>
+                        <p class="text-lg font-black text-emerald-600">${totals.totalHadir || 0}</p>
+                    </div>
+                    <div class="bg-white p-3 rounded-xl border border-gray-100">
+                        <p class="text-[9px] font-bold text-gray-400 uppercase">Total Telat</p>
+                        <p class="text-lg font-black text-amber-600">${totals.totalTelat || 0} <span class="text-[10px] font-bold text-gray-400">(${totals.totalMenitTelat || 0} mnt)</span></p>
+                    </div>
+                    <div class="bg-white p-3 rounded-xl border border-gray-100">
+                        <p class="text-[9px] font-bold text-gray-400 uppercase">Sakit / Izin / Cuti</p>
+                        <p class="text-lg font-black text-indigo-600">${totals.totalSakit || 0} / ${totals.totalIzin || 0} / ${totals.totalCuti || 0}</p>
+                    </div>
+                    <div class="bg-white p-3 rounded-xl border border-gray-100">
+                        <p class="text-[9px] font-bold text-gray-400 uppercase">Total Lembur</p>
+                        <p class="text-sm font-black text-slate-800 mt-1">${escapeHtml(totals.totalLemburLabel || '-')}</p>
+                    </div>
+                `;
+            }
+
+            const summary = report.summary || [];
+            if (!summary.length) {
+                bodyEl.innerHTML = '<tr><td colspan="11" class="py-6 text-center text-gray-400 text-xs">Tidak ada data pegawai pada periode ini.</td></tr>';
+                if (footEl) footEl.innerHTML = '';
+            } else {
+                bodyEl.innerHTML = summary.map(function (item) {
+                    return `
+                        <tr class="border-b border-gray-100 hover:bg-slate-50/60">
+                            <td class="py-2.5 px-3 font-bold text-gray-500">${item.no}</td>
+                            <td class="py-2.5 px-3 font-bold text-gray-800">${escapeHtml(item.nama)}</td>
+                            <td class="py-2.5 px-3 text-gray-600">${escapeHtml(item.jabatan)}</td>
+                            <td class="py-2.5 px-2 text-center font-black text-emerald-600">${item.totalHadir || 0}</td>
+                            <td class="py-2.5 px-2 text-center text-gray-700">${item.tepatWaktu || 0}</td>
+                            <td class="py-2.5 px-2 text-center font-bold ${item.totalTelat > 0 ? 'text-amber-600' : 'text-gray-400'}">${item.totalTelat || 0}</td>
+                            <td class="py-2.5 px-2 text-center text-gray-600">${item.totalMenitTelat || 0}</td>
+                            <td class="py-2.5 px-2 text-center text-gray-700">${item.totalSakit || 0}</td>
+                            <td class="py-2.5 px-2 text-center text-gray-700">${item.totalIzin || 0}</td>
+                            <td class="py-2.5 px-2 text-center text-gray-700">${item.totalCuti || 0}</td>
+                            <td class="py-2.5 px-3 text-center font-bold text-indigo-600">${escapeHtml(item.totalLemburLabel || '-')}</td>
+                        </tr>
+                    `;
+                }).join('');
+
+                if (footEl) {
+                    footEl.innerHTML = `
+                        <tr class="bg-slate-100 font-black text-gray-900 border-t-2 border-slate-200">
+                            <td colspan="3" class="py-2.5 px-3 text-right uppercase text-[10px]">Total (${totals.totalPegawai || summary.length} Pegawai)</td>
+                            <td class="py-2.5 px-2 text-center text-emerald-700">${totals.totalHadir || 0}</td>
+                            <td class="py-2.5 px-2 text-center">${totals.tepatWaktu || 0}</td>
+                            <td class="py-2.5 px-2 text-center text-amber-700">${totals.totalTelat || 0}</td>
+                            <td class="py-2.5 px-2 text-center">${totals.totalMenitTelat || 0}</td>
+                            <td class="py-2.5 px-2 text-center">${totals.totalSakit || 0}</td>
+                            <td class="py-2.5 px-2 text-center">${totals.totalIzin || 0}</td>
+                            <td class="py-2.5 px-2 text-center">${totals.totalCuti || 0}</td>
+                            <td class="py-2.5 px-3 text-center text-indigo-700">${escapeHtml(totals.totalLemburLabel || '-')}</td>
+                        </tr>
+                    `;
+                }
+            }
+
+            card.classList.remove('hidden');
+        }
+
+        function exportMonthlyAttendance(format) {
+            if (!user || user.role !== 'admin') return showToast('Fitur export hanya untuk admin.');
+            const mode = (format === 'excel') ? 'excel' : 'pdf';
+            showToast(mode === 'excel' ? 'Menyiapkan file Excel bulanan...' : 'Menyiapkan laporan PDF bulanan...');
+
+            fetchMonthlyReportData(function (res) {
+                if (mode === 'excel') {
+                    exportAttendanceToExcel(res);
+                } else {
+                    openAttendancePrintWindow(res);
+                }
+            });
+        }
+
+        function exportAttendanceToExcel(report) {
+            const month = report.month || 'bulanan';
+            const monthLabel = formatMonthLabel(month);
+            const shiftSuffix = report.shiftFilter ? ('_' + report.shiftFilter.replace(/[^a-zA-Z0-9_-]+/g, '_')) : '';
+            const instansi = (report.letterhead && report.letterhead.namaInstansi) ? report.letterhead.namaInstansi : 'Laporan Absensi Pegawai';
+            const unit = (report.letterhead && report.letterhead.namaUnit) ? report.letterhead.namaUnit : '';
+            const summary = report.summary || [];
+            const totals = report.totals || {};
+            const rows = report.rows || [];
+            const permits = report.permits || [];
+
+            if (typeof XLSX === 'undefined') {
+                // Fallback ke CSV (UTF-8 BOM) jika library SheetJS gagal dimuat.
+                const csvLines = [
+                    ['No', 'Nama', 'Jabatan', 'Shift', 'Hadir', 'Tepat Waktu', 'Telat (Hari)', 'Total Menit Telat', 'Sakit', 'Izin', 'Cuti', 'Total Lembur']
+                ];
+                summary.forEach(function (item) {
+                    csvLines.push([
+                        item.no, item.nama, item.jabatan, item.shift || '-',
+                        item.totalHadir || 0, item.tepatWaktu || 0, item.totalTelat || 0,
+                        item.totalMenitTelat || 0, item.totalSakit || 0, item.totalIzin || 0,
+                        item.totalCuti || 0, item.totalLemburLabel || '-'
+                    ]);
+                });
+                const csvContent = '\uFEFF' + csvLines.map(function (line) {
+                    return line.map(function (cell) {
+                        return '"' + String(cell == null ? '' : cell).replace(/"/g, '""') + '"';
+                    }).join(',');
+                }).join('\r\n');
+                const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'Rekap_Absensi_' + month + shiftSuffix + '.csv';
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+                showToast('Rekap berhasil diunduh (CSV).');
+                return;
+            }
+
+            const wb = XLSX.utils.book_new();
+
+            // Sheet 1: Rekap Bulanan per Pegawai
+            const recapAoa = [
+                [instansi + (unit ? ' - ' + unit : '')],
+                ['REKAP ABSENSI BULANAN - PERIODE ' + monthLabel.toUpperCase() + (report.shiftFilter ? ' (SHIFT: ' + report.shiftFilter.toUpperCase() + ')' : '')],
+                ['Dicetak: ' + (report.generatedAt || '-')],
+                [],
+                ['No', 'Nama', 'Jabatan', 'Shift', 'Hadir', 'Tepat Waktu', 'Telat (Hari)', 'Menit Telat', 'Sakit', 'Izin', 'Cuti', 'Lembur (Menit)', 'Total Lembur']
+            ];
+            summary.forEach(function (item) {
+                recapAoa.push([
+                    item.no,
+                    item.nama,
+                    item.jabatan,
+                    item.shift || '-',
+                    item.totalHadir || 0,
+                    item.tepatWaktu || 0,
+                    item.totalTelat || 0,
+                    item.totalMenitTelat || 0,
+                    item.totalSakit || 0,
+                    item.totalIzin || 0,
+                    item.totalCuti || 0,
+                    item.totalLemburMenit || 0,
+                    item.totalLemburLabel || '-'
+                ]);
+            });
+            recapAoa.push([
+                '',
+                'TOTAL (' + (totals.totalPegawai || summary.length) + ' Pegawai)',
+                '',
+                '',
+                totals.totalHadir || 0,
+                totals.tepatWaktu || 0,
+                totals.totalTelat || 0,
+                totals.totalMenitTelat || 0,
+                totals.totalSakit || 0,
+                totals.totalIzin || 0,
+                totals.totalCuti || 0,
+                totals.totalLemburMenit || 0,
+                totals.totalLemburLabel || '-'
+            ]);
+            const wsRecap = XLSX.utils.aoa_to_sheet(recapAoa);
+            wsRecap['!cols'] = [
+                { wch: 5 }, { wch: 24 }, { wch: 20 }, { wch: 14 },
+                { wch: 8 }, { wch: 12 }, { wch: 12 }, { wch: 12 },
+                { wch: 8 }, { wch: 8 }, { wch: 8 }, { wch: 14 }, { wch: 16 }
+            ];
+            XLSX.utils.book_append_sheet(wb, wsRecap, 'Rekap Bulanan');
+
+            // Sheet 2: Log Harian
+            const logAoa = [
+                ['No', 'Tanggal', 'Nama', 'Jabatan', 'Jam Masuk', 'Jam Keluar', 'Shift', 'Status', 'Telat (Menit)', 'Lembur']
+            ];
+            rows.forEach(function (row) {
+                logAoa.push([
+                    row.no,
+                    row.tanggal,
+                    row.nama,
+                    row.jabatan,
+                    row.jamMasuk,
+                    row.jamKeluar,
+                    row.shift || '-',
+                    row.status,
+                    row.telatMenit || 0,
+                    row.lemburLabel || '-'
+                ]);
+            });
+            const wsLog = XLSX.utils.aoa_to_sheet(logAoa);
+            wsLog['!cols'] = [
+                { wch: 5 }, { wch: 12 }, { wch: 24 }, { wch: 20 },
+                { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 28 }, { wch: 14 }, { wch: 16 }
+            ];
+            XLSX.utils.book_append_sheet(wb, wsLog, 'Log Harian');
+
+            // Sheet 3: Izin & Cuti
+            const permitAoa = [
+                ['No', 'Tanggal', 'Nama', 'Jabatan', 'Jenis', 'Alasan', 'Status Approval', 'Lampiran']
+            ];
+            permits.forEach(function (p) {
+                permitAoa.push([
+                    p.no,
+                    p.tanggal,
+                    p.nama,
+                    p.jabatan,
+                    p.jenis,
+                    p.alasan,
+                    p.status,
+                    p.lampiran || '-'
+                ]);
+            });
+            const wsPermit = XLSX.utils.aoa_to_sheet(permitAoa);
+            wsPermit['!cols'] = [
+                { wch: 5 }, { wch: 12 }, { wch: 24 }, { wch: 20 },
+                { wch: 12 }, { wch: 32 }, { wch: 16 }, { wch: 36 }
+            ];
+            XLSX.utils.book_append_sheet(wb, wsPermit, 'Izin & Cuti');
+
+            const fileName = 'Laporan_Absensi_' + month + shiftSuffix + '.xlsx';
+            XLSX.writeFile(wb, fileName);
+            showToast('File Excel berhasil diunduh: ' + fileName);
         }
 
         function openAttendancePrintWindow(report) {
-            const popup = window.open('', 'printAttendanceReport', 'popup=yes,width=980,height=760');
+            const popup = window.open('', 'printAttendanceReport', 'popup=yes,width=1024,height=780');
             if (!popup) {
                 showToast('Popup print diblokir browser. Izinkan pop-up lalu coba lagi.');
                 return;
@@ -1349,61 +1809,114 @@
             popup.document.write(buildAttendancePrintHtml(report));
             popup.document.close();
             popup.focus();
-            showToast('Laporan siap dicetak.');
+            showToast('Laporan PDF siap dicetak / disimpan.');
         }
 
         function buildAttendancePrintHtml(report) {
+            const summary = report.summary || [];
+            const totals = report.totals || {};
+            const summaryRowsHtml = summary.map(function (item) {
+                return `
+                    <tr>
+                        <td class="tc">${item.no}</td>
+                        <td><strong>${escapeHtml(item.nama)}</strong></td>
+                        <td>${escapeHtml(item.jabatan)}</td>
+                        <td class="tc">${item.totalHadir || 0}</td>
+                        <td class="tc">${item.tepatWaktu || 0}</td>
+                        <td class="tc">${item.totalTelat || 0}</td>
+                        <td class="tc">${item.totalMenitTelat || 0}</td>
+                        <td class="tc">${item.totalSakit || 0}</td>
+                        <td class="tc">${item.totalIzin || 0}</td>
+                        <td class="tc">${item.totalCuti || 0}</td>
+                        <td class="tc">${escapeHtml(item.totalLemburLabel || '-')}</td>
+                    </tr>
+                `;
+            }).join('') || '<tr><td colspan="11" class="tc" style="padding:16px;">Tidak ada data rekap pegawai pada bulan ini.</td></tr>';
+
+            const summaryFooterHtml = summary.length ? `
+                <tfoot>
+                    <tr class="total-row">
+                        <td colspan="3" style="text-align:right;">TOTAL (${totals.totalPegawai || summary.length} Pegawai)</td>
+                        <td class="tc">${totals.totalHadir || 0}</td>
+                        <td class="tc">${totals.tepatWaktu || 0}</td>
+                        <td class="tc">${totals.totalTelat || 0}</td>
+                        <td class="tc">${totals.totalMenitTelat || 0}</td>
+                        <td class="tc">${totals.totalSakit || 0}</td>
+                        <td class="tc">${totals.totalIzin || 0}</td>
+                        <td class="tc">${totals.totalCuti || 0}</td>
+                        <td class="tc">${escapeHtml(totals.totalLemburLabel || '-')}</td>
+                    </tr>
+                </tfoot>
+            ` : '';
+
             const rows = (report.rows || []).map(function (row) {
                 return `
                     <tr>
-                        <td>${row.no}</td>
+                        <td class="tc">${row.no}</td>
                         <td>${escapeHtml(row.tanggal)}</td>
                         <td>${escapeHtml(row.nama)}</td>
                         <td>${escapeHtml(row.jabatan)}</td>
-                        <td>${escapeHtml(row.jamMasuk)}</td>
-                        <td>${escapeHtml(row.jamKeluar)}</td>
-                        <td>${escapeHtml(row.shift || '-')}</td>
+                        <td class="tc">${escapeHtml(row.jamMasuk)}</td>
+                        <td class="tc">${escapeHtml(row.jamKeluar)}</td>
+                        <td class="tc">${escapeHtml(row.shift || '-')}</td>
                         <td>${escapeHtml(row.status)}</td>
                     </tr>
                 `;
-            }).join('') || '<tr><td colspan="8" style="text-align:center; padding:16px;">Tidak ada data absensi pada bulan ini.</td></tr>';
+            }).join('') || '<tr><td colspan="8" class="tc" style="padding:16px;">Tidak ada data absensi pada bulan ini.</td></tr>';
 
             const headerTitle = report.letterhead && report.letterhead.namaInstansi ? report.letterhead.namaInstansi : 'Laporan Absensi Pegawai';
             const headerUnit = report.letterhead && report.letterhead.namaUnit ? report.letterhead.namaUnit : '';
             const headerAddress = report.letterhead && report.letterhead.alamat ? report.letterhead.alamat : '';
+            const headerKota = report.letterhead && report.letterhead.kota ? report.letterhead.kota : '';
             const headerContact = [
-                report.letterhead ? report.letterhead.kota : '',
+                headerKota,
                 report.letterhead ? report.letterhead.kontak : ''
             ].filter(Boolean).join(' | ');
             const monthLabel = formatMonthLabel(report.month);
+            const shiftText = report.shiftFilter ? (' | Shift: ' + report.shiftFilter) : '';
+            const signDate = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+            const signPlaceDate = (headerKota ? (headerKota + ', ') : '') + signDate;
 
             return `<!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Export Absensi ${escapeHtml(monthLabel)}</title>
+    <title>Laporan Absensi ${escapeHtml(monthLabel)}</title>
     <style>
         * { box-sizing: border-box; }
-        body { font-family: Arial, sans-serif; margin: 0; padding: 32px; color: #0f172a; }
-        .toolbar { display: flex; justify-content: flex-end; gap: 12px; margin-bottom: 20px; }
+        body { font-family: Arial, sans-serif; margin: 0; padding: 28px; color: #0f172a; }
+        .toolbar { display: flex; justify-content: flex-end; gap: 10px; margin-bottom: 18px; }
         .toolbar button { border: 0; border-radius: 10px; padding: 10px 14px; font-weight: 700; cursor: pointer; }
         .print-btn { background: #4f46e5; color: #fff; }
         .close-btn { background: #e2e8f0; color: #0f172a; }
-        .sheet { max-width: 1100px; margin: 0 auto; }
-        .kop { display: flex; gap: 20px; align-items: center; border-bottom: 3px solid #0f172a; padding-bottom: 18px; margin-bottom: 20px; }
-        .logo { width: 88px; height: 88px; object-fit: contain; }
+        .sheet { max-width: 1120px; margin: 0 auto; }
+        .kop { display: flex; gap: 20px; align-items: center; border-bottom: 3px solid #0f172a; padding-bottom: 16px; margin-bottom: 18px; }
+        .logo { width: 84px; height: 84px; object-fit: contain; }
         .kop-text { flex: 1; text-align: center; }
-        .kop-text h1 { margin: 0; font-size: 24px; text-transform: uppercase; }
-        .kop-text h2 { margin: 6px 0 0; font-size: 18px; }
-        .kop-text p { margin: 6px 0 0; font-size: 13px; color: #334155; }
-        .report-title { text-align: center; margin: 24px 0 20px; }
-        .report-title h3 { margin: 0; font-size: 18px; text-transform: uppercase; }
-        .report-title p { margin: 8px 0 0; font-size: 13px; color: #475569; }
-        table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        th, td { border: 1px solid #cbd5e1; padding: 10px 8px; vertical-align: top; }
-        th { background: #f8fafc; text-transform: uppercase; font-size: 11px; }
-        .meta { display: flex; justify-content: space-between; margin: 16px 0 20px; font-size: 12px; color: #475569; }
+        .kop-text h1 { margin: 0; font-size: 22px; text-transform: uppercase; }
+        .kop-text h2 { margin: 5px 0 0; font-size: 16px; }
+        .kop-text p { margin: 5px 0 0; font-size: 12px; color: #334155; }
+        .report-title { text-align: center; margin: 18px 0 14px; }
+        .report-title h3 { margin: 0; font-size: 17px; text-transform: uppercase; }
+        .report-title p { margin: 6px 0 0; font-size: 12px; color: #475569; }
+        .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0 18px; }
+        .kpi-box { border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px 12px; background: #f8fafc; }
+        .kpi-label { font-size: 10px; text-transform: uppercase; color: #64748b; font-weight: 700; }
+        .kpi-val { font-size: 16px; font-weight: 800; margin-top: 4px; color: #0f172a; }
+        .section-title { font-size: 13px; font-weight: 800; text-transform: uppercase; margin: 20px 0 8px; color: #1e293b; }
+        table { width: 100%; border-collapse: collapse; font-size: 11px; }
+        th, td { border: 1px solid #cbd5e1; padding: 7px 6px; vertical-align: top; }
+        th { background: #f1f5f9; text-transform: uppercase; font-size: 10px; }
+        .tc { text-align: center; }
+        .total-row td { background: #f1f5f9; font-weight: 800; }
+        .note { font-size: 10px; color: #64748b; margin-top: 6px; }
+        .meta { display: flex; justify-content: space-between; margin: 10px 0 14px; font-size: 11px; color: #475569; }
+        .page-break { page-break-before: always; break-before: page; }
+        .sign-wrap { display: flex; justify-content: flex-end; margin-top: 32px; }
+        .sign-box { width: 240px; text-align: center; font-size: 12px; }
+        .sign-space { height: 64px; }
+        .sign-line { border-top: 1px solid #0f172a; padding-top: 4px; font-weight: 700; }
         @media print {
             body { padding: 0; }
             .toolbar { display: none; }
@@ -1418,23 +1931,65 @@
             <button class="print-btn" onclick="window.print()">Print / Save PDF</button>
         </div>
         <div class="kop">
-            ${report.letterhead && report.letterhead.logoUrl ? `<img src="${escapeHtml(report.letterhead.logoUrl)}" alt="Logo" class="logo">` : '<div style="width:88px;height:88px;"></div>'}
+            ${report.letterhead && report.letterhead.logoUrl ? `<img src="${escapeHtml(report.letterhead.logoUrl)}" alt="Logo" class="logo">` : '<div style="width:84px;height:84px;"></div>'}
             <div class="kop-text">
                 <h1>${escapeHtml(headerTitle)}</h1>
                 ${headerUnit ? `<h2>${escapeHtml(headerUnit)}</h2>` : ''}
                 ${headerAddress ? `<p>${escapeHtml(headerAddress)}</p>` : ''}
                 ${headerContact ? `<p>${escapeHtml(headerContact)}</p>` : ''}
             </div>
-            <div style="width:88px;height:88px;"></div>
+            <div style="width:84px;height:84px;"></div>
         </div>
         <div class="report-title">
-            <h3>Laporan Absensi Bulanan</h3>
-            <p>Periode: ${escapeHtml(monthLabel)}</p>
+            <h3>Laporan & Rekap Absensi Bulanan</h3>
+            <p>Periode: ${escapeHtml(monthLabel)}${escapeHtml(shiftText)}</p>
         </div>
         <div class="meta">
-            <span>Total data: ${report.total || 0}</span>
+            <span>Total pegawai: ${totals.totalPegawai || summary.length} | Total log: ${report.total || 0}${report.schedule ? (' | Hari kerja: ' + report.schedule.workingDays + ' hari' + (report.schedule.holidayDays ? (' | Libur: ' + report.schedule.holidayDays + ' hari') : '')) : ''}</span>
             <span>Dicetak: ${escapeHtml(report.generatedAt || '-')}</span>
         </div>
+        <div class="kpi-grid">
+            <div class="kpi-box">
+                <div class="kpi-label">Total Kehadiran</div>
+                <div class="kpi-val">${totals.totalHadir || 0} hari</div>
+            </div>
+            <div class="kpi-box">
+                <div class="kpi-label">Keterlambatan</div>
+                <div class="kpi-val">${totals.totalTelat || 0}x (${totals.totalMenitTelat || 0} mnt)</div>
+            </div>
+            <div class="kpi-box">
+                <div class="kpi-label">Sakit / Izin / Cuti</div>
+                <div class="kpi-val">${totals.totalSakit || 0} / ${totals.totalIzin || 0} / ${totals.totalCuti || 0}</div>
+            </div>
+            <div class="kpi-box">
+                <div class="kpi-label">Total Lembur</div>
+                <div class="kpi-val">${escapeHtml(totals.totalLemburLabel || '-')}</div>
+            </div>
+        </div>
+
+        <div class="section-title">1. Rekap Bulanan per Pegawai</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>No</th>
+                    <th>Nama</th>
+                    <th>Jabatan</th>
+                    <th>Hadir</th>
+                    <th>Tepat</th>
+                    <th>Telat</th>
+                    <th>Mnt Telat</th>
+                    <th>Sakit</th>
+                    <th>Izin</th>
+                    <th>Cuti</th>
+                    <th>Lembur</th>
+                </tr>
+            </thead>
+            <tbody>${summaryRowsHtml}</tbody>
+            ${summaryFooterHtml}
+        </table>
+        <div class="note">*Kolom Sakit, Izin, dan Cuti menghitung pengajuan yang sudah berstatus Disetujui.</div>
+
+        <div class="section-title page-break">2. Rincian Log Kehadiran Harian</div>
         <table>
             <thead>
                 <tr>
@@ -1450,6 +2005,15 @@
             </thead>
             <tbody>${rows}</tbody>
         </table>
+
+        <div class="sign-wrap">
+            <div class="sign-box">
+                <div>${escapeHtml(signPlaceDate)}</div>
+                <div>Mengetahui,</div>
+                <div class="sign-space"></div>
+                <div class="sign-line">Pimpinan / Admin</div>
+            </div>
+        </div>
     </div>
 </body>
 </html>`;
@@ -1513,6 +2077,7 @@
             document.getElementById('nav-pegawai').classList.add('hidden');
             document.getElementById('nav-log').classList.add('hidden');
             document.getElementById('nav-permit').classList.add('hidden');
+            closeMonthlyRecap();
             switchTab('home');
         }
 
@@ -1905,8 +2470,14 @@
 
         function startAttendance(type) {
             if (isFakeGpsActive) {
-               return showToast("Gagal: Matikan aplikasi Fake GPS Anda terlebih dahulu!");
-    }
+                return showToast("Gagal: Matikan aplikasi Fake GPS Anda terlebih dahulu!");
+            }
+            if (type === 'IN' && blockHolidayAttendance) {
+                const todayInfo = getTodayScheduleStatus();
+                if (!todayInfo.isWorkingDay) {
+                    return showToast('Absensi ditutup hari ini: ' + todayInfo.reason);
+                }
+            }
             attType = type;
             const nearestOffice = getNearestOfficePoint(currentLoc.lat, currentLoc.lng);
             if (!nearestOffice || nearestOffice.dist > nearestOffice.point.rad) return showToast("Gagal: Anda berada di luar radius semua titik kantor!");
@@ -2254,6 +2825,7 @@
                         </td>
                         <td class="py-3 px-3 text-center">
                             <div class="flex gap-1 justify-center">
+                                <button onclick="openEmployeeQrModal('${u[0]}','${String(u[1] || '').replace(/'/g, "\\'")}','${String(u[2] || '-').replace(/'/g, "\\'")}')" title="Kartu QR Kios" class="w-7 h-7 bg-slate-100 text-slate-700 rounded-lg flex items-center justify-center hover:bg-slate-200"><i class="fas fa-qrcode text-[10px]"></i></button>
                                 <button onclick="openUserModal('${u[0]}','${u[1]}','${u[2]}','${u[3]}','${u[4]}','${u[5]}','${u[6] || ''}','${u[7] || 'normal'}')" class="w-7 h-7 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center hover:bg-indigo-100"><i class="fas fa-edit text-[10px]"></i></button>
                                 <button onclick="deleteUserUI('${u[0]}')" class="w-7 h-7 bg-red-50 text-red-600 rounded-lg flex items-center justify-center hover:bg-red-100"><i class="fas fa-trash text-[10px]"></i></button>
                             </div>
@@ -2419,8 +2991,174 @@
             var overtimeMinEl = document.getElementById('overtimeMinMinutes');
             if (overtimeMinEl) overtimeMinEl.value = parseInt(settings.overtime_min_minutes, 10) || 0;
 
+            if (settings.active_days !== undefined && settings.active_days !== null && settings.active_days !== '') {
+                try {
+                    const parsedDays = JSON.parse(settings.active_days);
+                    activeDaysData = Array.isArray(parsedDays) ? parsedDays.map(Number).filter(function (d) { return !isNaN(d) && d >= 0 && d <= 6; }) : [1, 2, 3, 4, 5];
+                    activeDaysConfigured = true;
+                } catch (e) {
+                    activeDaysData = [1, 2, 3, 4, 5];
+                    activeDaysConfigured = false;
+                }
+            } else {
+                activeDaysData = [1, 2, 3, 4, 5];
+                activeDaysConfigured = false;
+            }
+
+            holidayData = [];
+            if (settings.holidays) {
+                try {
+                    const parsedHolidays = JSON.parse(settings.holidays);
+                    if (Array.isArray(parsedHolidays)) {
+                        holidayData = parsedHolidays.filter(function (h) { return h && h.date; });
+                    }
+                } catch (e) {
+                    holidayData = [];
+                }
+            }
+
+            blockHolidayAttendance = String(settings.block_holiday_attendance || '0') === '1';
+            var blockHolidayToggle = document.getElementById('blockHolidayAttendance');
+            if (blockHolidayToggle) blockHolidayToggle.checked = blockHolidayAttendance;
+
             renderShiftList();
             renderUserShiftOptions();
+            renderActiveDaysSelector();
+            renderHolidayList();
+            updateHomeScheduleBanner();
+        }
+
+        function renderActiveDaysSelector() {
+            const container = document.getElementById('activeDaysSelector');
+            if (!container) return;
+            const daysOrder = [
+                { num: 1, label: 'Sen' },
+                { num: 2, label: 'Sel' },
+                { num: 3, label: 'Rab' },
+                { num: 4, label: 'Kam' },
+                { num: 5, label: 'Jum' },
+                { num: 6, label: 'Sab' },
+                { num: 0, label: 'Min' }
+            ];
+
+            container.innerHTML = daysOrder.map(function (day) {
+                const isActive = (activeDaysData || []).indexOf(day.num) >= 0;
+                const cls = isActive
+                    ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                    : 'bg-white text-gray-500 border-gray-200';
+                return `<button type="button" onclick="toggleActiveDay(${day.num})" class="py-2 rounded-xl text-[10px] font-black border transition-all ${cls}">${day.label}</button>`;
+            }).join('');
+        }
+
+        function toggleActiveDay(dayNum) {
+            const idx = activeDaysData.indexOf(dayNum);
+            if (idx >= 0) {
+                activeDaysData.splice(idx, 1);
+            } else {
+                activeDaysData.push(dayNum);
+            }
+            activeDaysData.sort(function (a, b) { return a - b; });
+            activeDaysConfigured = true;
+            renderActiveDaysSelector();
+        }
+
+        function addHolidayItem() {
+            const dateInput = document.getElementById('holidayDateInput');
+            const nameInput = document.getElementById('holidayNameInput');
+            const dateVal = dateInput ? String(dateInput.value || '').trim() : '';
+            const nameVal = nameInput ? String(nameInput.value || '').trim() : '';
+
+            if (!dateVal) return showToast('Pilih tanggal libur terlebih dahulu.');
+            if (holidayData.some(function (h) { return h.date === dateVal; })) {
+                return showToast('Tanggal tersebut sudah ada di daftar hari libur.');
+            }
+
+            holidayData.push({
+                date: dateVal,
+                name: nameVal || 'Hari Libur'
+            });
+            holidayData.sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); });
+
+            if (dateInput) dateInput.value = '';
+            if (nameInput) nameInput.value = '';
+            renderHolidayList();
+        }
+
+        function deleteHolidayItem(index) {
+            holidayData.splice(index, 1);
+            renderHolidayList();
+        }
+
+        function renderHolidayList() {
+            const listEl = document.getElementById('holidayList');
+            if (!listEl) return;
+
+            if (!holidayData.length) {
+                listEl.innerHTML = '<div class="text-[11px] text-rose-400 italic text-center py-2">Belum ada tanggal merah terdaftar.</div>';
+                return;
+            }
+
+            listEl.innerHTML = holidayData.map(function (item, index) {
+                return `
+                    <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-rose-100">
+                        <div class="min-w-0">
+                            <p class="text-xs font-bold text-gray-800 truncate">${escapeHtml(item.name || 'Hari Libur')}</p>
+                            <p class="text-[10px] font-bold text-rose-500">${escapeHtml(item.date)}</p>
+                        </div>
+                        <button type="button" onclick="deleteHolidayItem(${index})" class="bg-rose-50 text-rose-500 px-2.5 py-1.5 rounded-lg text-[10px] font-black shrink-0">Hapus</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function getTodayScheduleStatus() {
+            const now = new Date();
+            const yyyy = now.getFullYear();
+            const mm = String(now.getMonth() + 1).padStart(2, '0');
+            const dd = String(now.getDate()).padStart(2, '0');
+            const todayStr = yyyy + '-' + mm + '-' + dd;
+            const dow = now.getDay();
+            const dayLabels = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+            const foundHoliday = (holidayData || []).find(function (h) { return h && h.date === todayStr; });
+            if (foundHoliday) {
+                return {
+                    isWorkingDay: false,
+                    isHoliday: true,
+                    title: 'Hari Libur: ' + (foundHoliday.name || 'Tanggal Merah'),
+                    reason: 'Hari libur (' + (foundHoliday.name || 'Tanggal Merah') + ').'
+                };
+            }
+
+            if (activeDaysConfigured && (activeDaysData || []).indexOf(dow) === -1) {
+                return {
+                    isWorkingDay: false,
+                    isHoliday: false,
+                    title: 'Hari Non-Aktif (' + dayLabels[dow] + ')',
+                    reason: 'Hari ' + dayLabels[dow] + ' bukan hari kerja aktif.'
+                };
+            }
+
+            return { isWorkingDay: true, isHoliday: false, title: '', reason: '' };
+        }
+
+        function updateHomeScheduleBanner() {
+            const banner = document.getElementById('holidayNoticeBanner');
+            const titleEl = document.getElementById('holidayNoticeTitle');
+            const descEl = document.getElementById('holidayNoticeDesc');
+            if (!banner || !titleEl || !descEl) return;
+
+            const info = getTodayScheduleStatus();
+            if (info.isWorkingDay) {
+                banner.classList.add('hidden');
+                return;
+            }
+
+            titleEl.innerText = info.title;
+            descEl.innerText = blockHolidayAttendance
+                ? 'Absensi masuk ditutup oleh admin untuk hari ini.'
+                : 'Absensi tetap dibuka dan akan dicatat sebagai kehadiran hari libur (tanpa status telat).';
+            banner.classList.remove('hidden');
         }
 
         function renderUserShiftOptions() {
@@ -2487,6 +3225,7 @@
         function saveWorkShiftSettings() {
             var overtimeEnabledEl = document.getElementById('overtimeEnabled');
             var overtimeMinEl = document.getElementById('overtimeMinMinutes');
+            var blockHolidayEl = document.getElementById('blockHolidayAttendance');
 
             const payload = {
                 workStart: document.getElementById('workStart').value,
@@ -2494,6 +3233,9 @@
                 tolerance: parseInt(document.getElementById('workTolerance').value, 10) || 0,
                 breakStart: document.getElementById('breakStart').value,
                 breakEnd: document.getElementById('breakEnd').value,
+                activeDays: (activeDaysData || []).slice(),
+                holidays: (holidayData || []).slice(),
+                blockHolidayAttendance: !!(blockHolidayEl && blockHolidayEl.checked),
                 qrAttendanceEnabled: !!document.getElementById('qrAttendanceEnabled').checked,
                 enableOvertime: !!(overtimeEnabledEl && overtimeEnabledEl.checked),
                 overtimeMinMinutes: parseInt((overtimeMinEl && overtimeMinEl.value) || 0, 10) || 0,
@@ -2515,8 +3257,15 @@
             if (!payload.shifts.length) {
                 return showToast('Isi minimal 1 shift dengan jam masuk dan pulang.');
             }
+            if (!payload.activeDays.length) {
+                return showToast('Pilih minimal 1 hari kerja aktif.');
+            }
 
-            showToast('Menyimpan jam kerja & shift...');
+            blockHolidayAttendance = payload.blockHolidayAttendance;
+            activeDaysConfigured = true;
+            updateHomeScheduleBanner();
+
+            showToast('Menyimpan jam kerja, hari aktif & libur...');
 
             var cachedBeforeSave = getCachedSettings();
             setCachedSettings(Object.assign({}, cachedBeforeSave, {
@@ -2526,6 +3275,9 @@
                 break_start: payload.breakStart,
                 break_end: payload.breakEnd,
                 shift_data: JSON.stringify(payload.shifts),
+                active_days: JSON.stringify(payload.activeDays),
+                holidays: JSON.stringify(payload.holidays),
+                block_holiday_attendance: payload.blockHolidayAttendance ? '1' : '0',
                 qr_attendance_enabled: payload.qrAttendanceEnabled ? '1' : '0',
                 enable_overtime: payload.enableOvertime ? '1' : '0',
                 overtime_min_minutes: payload.overtimeMinMinutes
@@ -3201,8 +3953,14 @@
         function startTime() {
             setInterval(() => {
                 const now = new Date();
-                document.getElementById('curTime').innerText = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-                document.getElementById('curDate').innerText = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+                const timeStr = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                const dateStr = now.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+                document.getElementById('curTime').innerText = timeStr;
+                document.getElementById('curDate').innerText = dateStr;
+                const kioskTimeEl = document.getElementById('kioskTime');
+                const kioskDateEl = document.getElementById('kioskDate');
+                if (kioskTimeEl) kioskTimeEl.innerText = timeStr;
+                if (kioskDateEl) kioskDateEl.innerText = dateStr;
             }, 1000);
         }
 
@@ -3301,6 +4059,352 @@
             var s = sec % 60;
             exp.innerText = 'Berlaku ' + min + 'm ' + String(s).padStart(2, '0') + 's lagi';
         }
+        /** KARTU QR PEGAWAI & MODE KIOS KANTOR */
+        let currentEmployeeQrMeta = null;
+        let kioskAttType = 'IN';
+        let kioskMethod = 'qr';
+        let kioskReaderInstance = null;
+        let kioskSubmitting = false;
+        let kioskLastScannedToken = '';
+        let kioskLastScannedTs = 0;
+        let kioskRecentLogs = [];
+
+        function openEmployeeQrModal(targetUserId, nama, jabatan) {
+            if (!user || user.role !== 'admin') {
+                return showToast('Fitur ini hanya untuk admin.');
+            }
+
+            currentEmployeeQrMeta = { id: targetUserId, nama: nama || 'Pegawai', jabatan: jabatan || '-', token: '' };
+            document.getElementById('empQrName').innerText = currentEmployeeQrMeta.nama;
+            document.getElementById('empQrJabatan').innerText = currentEmployeeQrMeta.jabatan;
+            const box = document.getElementById('empQrBox');
+            box.innerHTML = '<div class="text-xs text-gray-500">Membuat kartu QR...</div>';
+            document.getElementById('employeeQrModal').classList.replace('hidden', 'flex');
+
+            google.script.run
+                .withSuccessHandler(function (res) {
+                    if (!res || !res.success || !res.token) {
+                        box.innerHTML = '<div class="text-xs text-red-500">' + escapeHtml((res && res.message) || 'Gagal membuat kartu QR') + '</div>';
+                        return;
+                    }
+                    currentEmployeeQrMeta.token = res.token;
+                    if (res.employee) {
+                        currentEmployeeQrMeta.nama = res.employee.nama || currentEmployeeQrMeta.nama;
+                        currentEmployeeQrMeta.jabatan = res.employee.jabatan || currentEmployeeQrMeta.jabatan;
+                        document.getElementById('empQrName').innerText = currentEmployeeQrMeta.nama;
+                        document.getElementById('empQrJabatan').innerText = currentEmployeeQrMeta.jabatan;
+                    }
+                    box.innerHTML = '';
+                    new QRCode(box, {
+                        text: res.token,
+                        width: 190,
+                        height: 190,
+                        correctLevel: QRCode.CorrectLevel.M
+                    });
+                })
+                .withFailureHandler(function () {
+                    box.innerHTML = '<div class="text-xs text-red-500">Gagal terhubung ke server.</div>';
+                })
+                .generateEmployeeQr(user.id, targetUserId);
+        }
+
+        function closeEmployeeQrModal() {
+            document.getElementById('employeeQrModal').classList.replace('flex', 'hidden');
+        }
+
+        function printEmployeeQrCard() {
+            if (!currentEmployeeQrMeta || !currentEmployeeQrMeta.token) {
+                return showToast('Kartu QR belum siap dicetak.');
+            }
+            const box = document.getElementById('empQrBox');
+            const img = box ? box.querySelector('img') : null;
+            const canvas = box ? box.querySelector('canvas') : null;
+            const qrDataUrl = img && img.src ? img.src : (canvas ? canvas.toDataURL('image/png') : '');
+            if (!qrDataUrl) return showToast('Gambar QR tidak ditemukan.');
+
+            const popup = window.open('', 'printEmployeeQrCard', 'popup=yes,width=480,height=640');
+            if (!popup) return showToast('Popup print diblokir browser. Izinkan pop-up lalu coba lagi.');
+
+            const instansi = (document.getElementById('kopNamaInstansi') || {}).value || 'Kartu Absensi Kios';
+            popup.document.open();
+            popup.document.write(`<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Kartu QR - ${escapeHtml(currentEmployeeQrMeta.nama)}</title>
+    <style>
+        body { font-family: Arial, sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; background: #f1f5f9; }
+        .card { width: 300px; background: #fff; border: 2px solid #0f172a; border-radius: 18px; padding: 24px 20px; text-align: center; }
+        .org { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #4f46e5; margin-bottom: 12px; }
+        .qr { width: 200px; height: 200px; margin: 0 auto 14px; display: block; }
+        .name { font-size: 18px; font-weight: 800; color: #0f172a; margin: 0; }
+        .role { font-size: 12px; color: #475569; margin: 4px 0 12px; }
+        .hint { font-size: 10px; color: #64748b; border-top: 1px dashed #cbd5e1; padding-top: 10px; }
+        .btn { margin-top: 14px; background: #4f46e5; color: #fff; border: 0; padding: 10px 16px; border-radius: 10px; font-weight: 700; cursor: pointer; }
+        @media print { body { background: #fff; } .btn { display: none; } }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <div class="org">${escapeHtml(instansi)}</div>
+        <img src="${qrDataUrl}" alt="QR Pegawai" class="qr">
+        <h2 class="name">${escapeHtml(currentEmployeeQrMeta.nama)}</h2>
+        <div class="role">${escapeHtml(currentEmployeeQrMeta.jabatan)}</div>
+        <div class="hint">Scan kartu ini pada perangkat Mode Kios Kantor</div>
+        <button class="btn" onclick="window.print()">Cetak Kartu</button>
+    </div>
+</body>
+</html>`);
+            popup.document.close();
+            popup.focus();
+        }
+
+        function openKioskMode() {
+            if (!user || user.role !== 'admin') {
+                return showToast('Mode Kios hanya dapat diaktifkan oleh admin.');
+            }
+            const modal = document.getElementById('kioskModal');
+            if (!modal) return;
+            modal.classList.replace('hidden', 'flex');
+            kioskSubmitting = false;
+            setKioskAttType('IN');
+            setKioskMethod('qr');
+        }
+
+        function requestCloseKioskMode() {
+            const adminPass = window.prompt('Masukkan password Admin untuk keluar dari Mode Kios:');
+            if (adminPass === null) return;
+            if (!adminPass) return showToast('Password admin wajib diisi.');
+
+            google.script.run
+                .withSuccessHandler(function (res) {
+                    if (res && res.success) {
+                        forceCloseKioskMode();
+                        showToast('Keluar dari Mode Kios.');
+                    } else {
+                        showToast((res && res.message) || 'Password admin salah.');
+                    }
+                })
+                .withFailureHandler(function () {
+                    showToast('Gagal memverifikasi password admin.');
+                })
+                .verifyAdminPassword(user.id, adminPass);
+        }
+
+        function forceCloseKioskMode() {
+            stopKioskScanner();
+            const modal = document.getElementById('kioskModal');
+            if (modal) modal.classList.replace('flex', 'hidden');
+        }
+
+        function setKioskAttType(type) {
+            kioskAttType = (type === 'OUT') ? 'OUT' : 'IN';
+            const inBtn = document.getElementById('kioskTypeInBtn');
+            const outBtn = document.getElementById('kioskTypeOutBtn');
+            if (inBtn && outBtn) {
+                if (kioskAttType === 'IN') {
+                    inBtn.className = 'py-4 rounded-2xl font-black text-sm bg-emerald-500 text-white shadow-lg transition-all';
+                    outBtn.className = 'py-4 rounded-2xl font-black text-sm bg-slate-800 text-slate-300 border border-white/10 transition-all';
+                } else {
+                    inBtn.className = 'py-4 rounded-2xl font-black text-sm bg-slate-800 text-slate-300 border border-white/10 transition-all';
+                    outBtn.className = 'py-4 rounded-2xl font-black text-sm bg-amber-500 text-white shadow-lg transition-all';
+                }
+            }
+        }
+
+        function setKioskMethod(method) {
+            kioskMethod = (method === 'pin') ? 'pin' : 'qr';
+            const qrBtn = document.getElementById('kioskMethodQrBtn');
+            const pinBtn = document.getElementById('kioskMethodPinBtn');
+            const qrPanel = document.getElementById('kioskPanelQr');
+            const pinPanel = document.getElementById('kioskPanelPin');
+
+            if (kioskMethod === 'qr') {
+                if (qrBtn) qrBtn.className = 'py-2.5 rounded-xl text-xs font-black bg-indigo-600 text-white transition-all';
+                if (pinBtn) pinBtn.className = 'py-2.5 rounded-xl text-xs font-black text-slate-400 transition-all';
+                if (qrPanel) qrPanel.classList.remove('hidden');
+                if (pinPanel) pinPanel.classList.add('hidden');
+                startKioskScanner();
+            } else {
+                if (qrBtn) qrBtn.className = 'py-2.5 rounded-xl text-xs font-black text-slate-400 transition-all';
+                if (pinBtn) pinBtn.className = 'py-2.5 rounded-xl text-xs font-black bg-indigo-600 text-white transition-all';
+                if (qrPanel) qrPanel.classList.add('hidden');
+                if (pinPanel) pinPanel.classList.remove('hidden');
+                stopKioskScanner();
+            }
+        }
+
+        function stopKioskScanner() {
+            if (!kioskReaderInstance) return;
+            const instance = kioskReaderInstance;
+            kioskReaderInstance = null;
+            try {
+                instance.stop().then(function () {
+                    try { instance.clear(); } catch (e) { }
+                }).catch(function () {
+                    try { instance.clear(); } catch (e) { }
+                });
+            } catch (e) { }
+        }
+
+        function restartKioskScanner() {
+            stopKioskScanner();
+            setTimeout(function () { startKioskScanner(); }, 250);
+        }
+
+        async function startKioskScanner() {
+            const readerBox = document.getElementById('kioskQrReader');
+            const hintEl = document.getElementById('kioskScanHint');
+            if (!readerBox) return;
+
+            stopKioskScanner();
+            readerBox.innerHTML = '';
+
+            if (typeof Html5Qrcode === 'undefined' || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                readerBox.innerHTML = '<div class="p-6 text-center text-xs text-amber-300">Kamera tidak tersedia di perangkat ini. Gunakan tab <b>No HP & Password</b>.</div>';
+                return;
+            }
+
+            if (hintEl) hintEl.innerText = 'Membuka kamera kios...';
+            kioskReaderInstance = new Html5Qrcode('kioskQrReader');
+
+            const scanConfig = { fps: 10, qrbox: { width: 220, height: 220 } };
+            const onScanSuccess = function (decodedText) {
+                const nowTs = Date.now();
+                if (kioskSubmitting) return;
+                if (decodedText === kioskLastScannedToken && (nowTs - kioskLastScannedTs) < 4000) return;
+                kioskLastScannedToken = decodedText;
+                kioskLastScannedTs = nowTs;
+                handleKioskQrScanned(decodedText);
+            };
+
+            try {
+                await kioskReaderInstance.start({ facingMode: 'user' }, scanConfig, onScanSuccess, function () { });
+                if (hintEl) hintEl.innerText = 'Kamera aktif — arahkan kartu QR pegawai ke layar.';
+            } catch (err1) {
+                try {
+                    await kioskReaderInstance.start({ facingMode: 'environment' }, scanConfig, onScanSuccess, function () { });
+                    if (hintEl) hintEl.innerText = 'Kamera aktif — arahkan kartu QR pegawai ke layar.';
+                } catch (err2) {
+                    readerBox.innerHTML = '<div class="p-6 text-center text-xs text-rose-300">Kamera tidak dapat diakses. Gunakan tab <b>No HP & Password</b> atau izinkan kamera browser.</div>';
+                    if (hintEl) hintEl.innerText = 'Kamera tidak tersedia.';
+                }
+            }
+        }
+
+        function handleKioskQrScanned(token) {
+            if (kioskSubmitting) return;
+            kioskSubmitting = true;
+            showKioskResult(null, 'Memproses absensi...', 'Mohon tunggu sebentar');
+
+            google.script.run
+                .withSuccessHandler(function (res) {
+                    kioskSubmitting = false;
+                    if (res && res.success) {
+                        const empName = res.employeeName || 'Pegawai';
+                        showKioskResult(true, empName, res.message || 'Absensi Kios Berhasil!');
+                        pushKioskRecentLog(empName, kioskAttType, res.serverTime || '', true, res.message || 'Berhasil');
+                    } else {
+                        const empName = (res && res.employeeName) ? res.employeeName : 'Absensi Gagal';
+                        showKioskResult(false, empName, (res && res.message) || 'Gagal memproses absensi kios.');
+                    }
+                })
+                .withFailureHandler(function () {
+                    kioskSubmitting = false;
+                    showKioskResult(false, 'Gangguan Koneksi', 'Gagal mengirim data absensi ke server.');
+                })
+                .submitKioskAttendanceByQr(user.id, kioskAttType, token);
+        }
+
+        function submitKioskCredentials() {
+            if (kioskSubmitting) return;
+            const phoneEl = document.getElementById('kioskPhone');
+            const passEl = document.getElementById('kioskPassword');
+            const btn = document.getElementById('kioskPinSubmitBtn');
+            const phone = phoneEl ? String(phoneEl.value || '').trim() : '';
+            const password = passEl ? String(passEl.value || '') : '';
+
+            if (!phone || !password) {
+                return showKioskResult(false, 'Data Belum Lengkap', 'Masukkan Nomor HP dan Password pegawai.');
+            }
+
+            kioskSubmitting = true;
+            if (btn) {
+                btn.disabled = true;
+                btn.innerText = 'MEMPROSES...';
+            }
+
+            google.script.run
+                .withSuccessHandler(function (res) {
+                    kioskSubmitting = false;
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerText = 'KIRIM ABSENSI KIOS';
+                    }
+                    if (res && res.success) {
+                        const empName = res.employeeName || 'Pegawai';
+                        showKioskResult(true, empName, res.message || 'Absensi Kios Berhasil!');
+                        pushKioskRecentLog(empName, kioskAttType, res.serverTime || '', true, res.message || 'Berhasil');
+                        if (phoneEl) phoneEl.value = '';
+                        if (passEl) passEl.value = '';
+                    } else {
+                        const empName = (res && res.employeeName) ? res.employeeName : 'Absensi Gagal';
+                        showKioskResult(false, empName, (res && res.message) || 'Nomor HP atau Password salah.');
+                    }
+                })
+                .withFailureHandler(function () {
+                    kioskSubmitting = false;
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerText = 'KIRIM ABSENSI KIOS';
+                    }
+                    showKioskResult(false, 'Gangguan Koneksi', 'Gagal mengirim data absensi ke server.');
+                })
+                .submitKioskAttendanceByCredentials(user.id, kioskAttType, phone, password);
+        }
+
+        function showKioskResult(isSuccess, title, message) {
+            const banner = document.getElementById('kioskResultBanner');
+            const nameEl = document.getElementById('kioskResultName');
+            const msgEl = document.getElementById('kioskResultMsg');
+            if (!banner || !nameEl || !msgEl) return;
+
+            if (isSuccess === true) {
+                banner.className = 'rounded-2xl p-4 text-center space-y-1 bg-emerald-500/20 border border-emerald-400/40 text-emerald-200';
+            } else if (isSuccess === false) {
+                banner.className = 'rounded-2xl p-4 text-center space-y-1 bg-rose-500/20 border border-rose-400/40 text-rose-200';
+            } else {
+                banner.className = 'rounded-2xl p-4 text-center space-y-1 bg-indigo-500/20 border border-indigo-400/40 text-indigo-200';
+            }
+
+            nameEl.innerText = title || '';
+            msgEl.innerText = message || '';
+            banner.classList.remove('hidden');
+        }
+
+        function pushKioskRecentLog(name, type, serverTime, ok, message) {
+            const timeText = serverTime || new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            kioskRecentLogs.unshift({ name: name, type: type, time: timeText, ok: ok, message: message });
+            if (kioskRecentLogs.length > 8) kioskRecentLogs.pop();
+
+            const listEl = document.getElementById('kioskRecentList');
+            if (!listEl) return;
+            listEl.innerHTML = kioskRecentLogs.map(function (item) {
+                const badge = item.type === 'OUT'
+                    ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 text-[9px] font-black">KELUAR</span>'
+                    : '<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[9px] font-black">MASUK</span>';
+                return `
+                    <div class="flex items-center justify-between gap-2 bg-slate-800/70 px-3 py-2 rounded-xl border border-white/5">
+                        <div class="min-w-0">
+                            <p class="font-bold text-white truncate">${escapeHtml(item.name)} ${badge}</p>
+                            <p class="text-[10px] text-slate-400 truncate">${escapeHtml(item.message)}</p>
+                        </div>
+                        <span class="text-[10px] font-mono text-slate-400 shrink-0">${escapeHtml(item.time)}</span>
+                    </div>
+                `;
+            }).join('');
+        }
+
         /** FUNGSI PROTEKSI FAKE GPS DARI KODULAR */
 let isFakeGpsActive = false;
 
