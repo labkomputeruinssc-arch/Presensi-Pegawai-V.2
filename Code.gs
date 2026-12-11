@@ -13,12 +13,76 @@ function getSS() {
   return ss;
 }
 
-function doGet() {
+function doGet(e) {
+  if (e && e.parameter && String(e.parameter.ping || '') === '1') {
+    return jsonApiResponse_({ ok: true, service: 'presensi-v2-api', time: new Date().toISOString() });
+  }
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
     .setTitle('Presensi Mobile Pro v2')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+/**
+ * HTTP JSON API untuk Frontend Standalone (Vercel / Netlify)
+ * Menerima POST text/plain berisi JSON: { "action": "namaFungsi", "args": [...] }
+ */
+function doPost(e) {
+  try {
+    var rawBody = (e && e.postData && e.postData.contents) ? String(e.postData.contents) : '{}';
+    var payload = JSON.parse(rawBody || '{}');
+    var action = String(payload.action || '').trim();
+    var args = Array.isArray(payload.args) ? payload.args : [];
+
+    var apiHandlers = {
+      checkLogin: checkLogin,
+      getLoginBranding: getLoginBranding,
+      submitAttendance: submitAttendance,
+      submitAttendanceByQr: submitAttendanceByQr,
+      submitKioskAttendanceByQr: submitKioskAttendanceByQr,
+      submitKioskAttendanceByCredentials: submitKioskAttendanceByCredentials,
+      verifyAdminPassword: verifyAdminPassword,
+      submitPermit: submitPermit,
+      updatePermitStatus: updatePermitStatus,
+      addUser: addUser,
+      editUser: editUser,
+      deleteUser: deleteUser,
+      getDashboardData: getDashboardData,
+      getHomeData: getHomeData,
+      getHomeDataLite: getHomeDataLite,
+      updateOfficeSettings: updateOfficeSettings,
+      updateLetterheadSettings: updateLetterheadSettings,
+      updateWorkShiftSettings: updateWorkShiftSettings,
+      getMonthlyAttendanceReport: getMonthlyAttendanceReport,
+      getSettings: getSettings,
+      getOfficeLocation: getOfficeLocation,
+      getUsers: getUsers,
+      getAttendanceLog: getAttendanceLog,
+      getAttendanceLogPaged: getAttendanceLogPaged,
+      getPermitsPaged: getPermitsPaged,
+      getServerTime: getServerTime,
+      generateAttendanceQr: generateAttendanceQr,
+      generateEmployeeQr: generateEmployeeQr,
+      getSettingsPanelData: getSettingsPanelData,
+      getAdminPanelData: getAdminPanelData
+    };
+
+    if (!action || typeof apiHandlers[action] !== 'function') {
+      return jsonApiResponse_({ ok: false, error: 'Action API tidak dikenali: ' + action });
+    }
+
+    var result = apiHandlers[action].apply(null, args);
+    return jsonApiResponse_({ ok: true, result: result });
+  } catch (err) {
+    return jsonApiResponse_({ ok: false, error: err && err.message ? err.message : String(err) });
+  }
+}
+
+function jsonApiResponse_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
 }
 
 /** * SISTEM LOGIN

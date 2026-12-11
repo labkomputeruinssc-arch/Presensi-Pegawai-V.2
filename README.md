@@ -215,9 +215,9 @@ Jika suatu saat Anda mengganti isi `Code.gs` atau `Index.html` di Apps Script:
 
 ---
 
-## 📱 Opsional: Launcher Vercel/Netlify & Bungkus APK Android
+## 📱 Opsional: Deploy Standalone Vercel/Netlify & Bungkus APK Android
 
-- **Custom Domain (Vercel / Netlify)**: Folder [`frontend/`](frontend/) berisi halaman launcher statis. Cukup isi URL `/exec` Apps Script Anda di [`frontend/config.js`](frontend/config.js) lalu deploy folder `frontend` ke Vercel/Netlify.
+- **Custom Domain / Hosting Sendiri (Vercel / Netlify)**: Folder [`frontend/`](frontend/) kini berisi **aplikasi penuh (standalone)** yang berjalan langsung di domain Vercel/Netlify Anda **tanpa redirect ke `script.google.com`**. Cukup pastikan `Code.gs` terbaru sudah di-deploy, isi URL `/exec` di [`frontend/config.js`](frontend/config.js), lalu deploy folder `frontend` ke Vercel/Netlify.
 - **Jadi Aplikasi Android (APK)**: Jika ingin membungkus aplikasi ini ke Android via Kodular / App Inventor / Niotron, panduan lengkap perizinan kamera & GPS tersedia di [`APK_DEPLOYMENT.md`](APK_DEPLOYMENT.md).
 
 ---
