@@ -5,11 +5,12 @@
 Aplikasi ini memudahkan kantor, sekolah, UMKM, maupun instansi untuk mencatat kehadiran pegawai menggunakan **GPS (Multi-Cabang)**, **Selfie Kamera**, **QR Code**, hingga **Mode Kios Kantor** (absen bersama di 1 perangkat tanpa HP pribadi). Semua data tersimpan otomatis di Google Sheets dan foto tersimpan di Google Drive milik Anda sendiri—**tanpa biaya sewa server/hosting bulanan**.
 
 <div align="center">
-  <img src="assets/Dashboard%20Pegawai.webp" width="45%" alt="Dashboard Pegawai">
-  <img src="assets/Dashboard%20Admin.webp" width="45%" alt="Dashboard Admin">
-  <img src="assets/Menu%20Setup%20Lokasi%20kantor%20dan%20Radius.webp" width="30%" alt="Setup Lokasi">
-  <img src="assets/Menu%20kelola%20Pegawai.webp" width="30%" alt="Kelola Pegawai">
-  <img src="assets/Menu%20Log%20Absensi.webp" width="30%" alt="Log Absensi">
+  <img src="assets/report.png" width="45%" alt="Export report Absensi Pegawai">
+  <img src="assets/multiloc.png" width="45%" alt="Multi lokasi Absensi Pegawai">
+  <img src="assets/permits.png" width="45%" alt="izin Absensi Pegawai">
+  <img src="assets/shift.png" width="45%" alt="Kelola shift Absensi Pegawai">
+  <img src="assets/worktime.png" width="45%" alt="Jam Absensi Pegawai">
+  <img src="assets/kiosk.png" width="45%" alt="Absensi Kios">
 </div>
 
 

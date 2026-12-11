@@ -16,7 +16,7 @@ function getSS() {
 function doGet() {
   return HtmlService.createTemplateFromFile('Index')
     .evaluate()
-    .setTitle('Presensi Mobile Pro v3')
+    .setTitle('Presensi Mobile Pro v2')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
@@ -533,7 +533,12 @@ function updateLetterheadSettings(payload) {
       kop_logo_url: logoUrl
     });
 
-    return { success: true, message: "Identitas kop surat berhasil disimpan!", logoUrl: logoUrl };
+    return {
+      success: true,
+      message: "Identitas kop surat berhasil disimpan!",
+      logoUrl: logoUrl,
+      logoDataUrl: resolveLogoForReport(logoUrl)
+    };
   } catch (e) {
     return { success: false, message: e.toString() };
   }
@@ -831,6 +836,25 @@ function resolveLogoForReport(urlText) {
     return 'data:' + contentType + ';base64,' + b64;
   } catch (e) {
     return normalized;
+  }
+}
+
+function getLoginBranding() {
+  try {
+    var settings = getSettings() || {};
+    var rawLogoUrl = String(settings.kop_logo_url || '').trim();
+    return {
+      success: true,
+      kop_nama_instansi: String(settings.kop_nama_instansi || '').trim(),
+      kop_nama_unit: String(settings.kop_nama_unit || '').trim(),
+      kop_alamat: String(settings.kop_alamat || '').trim(),
+      kop_kota: String(settings.kop_kota || '').trim(),
+      kop_kontak: String(settings.kop_kontak || '').trim(),
+      kop_logo_url: rawLogoUrl,
+      kop_logo_data_url: resolveLogoForReport(rawLogoUrl)
+    };
+  } catch (e) {
+    return { success: false, message: e.toString() };
   }
 }
 

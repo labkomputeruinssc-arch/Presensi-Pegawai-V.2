@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-    <title>Presensi SDN</title>
+    <title>Presensi Pegawai</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
@@ -103,12 +103,15 @@
     <div id="loginScreen" class="fixed inset-0 z-[600] bg-white p-8 flex flex-col justify-center items-center">
         <div class="w-full max-sm:max-w-xs space-y-8">
             <div class="text-center">
-                <div
-                    class="w-20 h-20 bg-indigo-600 rounded-3xl flex items-center justify-center mx-auto mb-6 shadow-xl text-white text-3xl">
-                    <i class="fas fa-fingerprint"></i>
+                <div id="loginLogoWrap"
+                    class="w-20 h-20 bg-indigo-600 rounded-3xl flex items-center justify-center mx-auto mb-5 shadow-xl text-white text-3xl overflow-hidden">
+                    <img id="loginLogoImg" src="" alt="Logo Lembaga" class="hidden w-full h-full object-contain p-2 bg-white">
+                    <i id="loginLogoIcon" class="fas fa-fingerprint"></i>
                 </div>
-                <h1 class="text-3xl font-extrabold text-gray-900 tracking-tight">Presensi SDN Impress</h1>
-                <p class="text-gray-500 mt-2">Masuk untuk memulai pekerjaan</p>
+                <h1 id="loginTitle" class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">Presensi Pegawai</h1>
+                <p id="loginUnit" class="hidden text-sm font-bold text-indigo-600 mt-1"></p>
+                <p id="loginAddress" class="hidden text-xs text-gray-400 mt-1"></p>
+                <p id="loginSubtitle" class="text-gray-500 mt-2 text-sm">Masuk untuk memulai pekerjaan</p>
             </div>
             <div class="space-y-4">
                 <div class="relative">
@@ -867,6 +870,12 @@
             initGPS();
             renderActiveDaysSelector();
             renderHolidayList();
+
+            const initialCachedSettings = getCachedSettings();
+            if (initialCachedSettings && Object.keys(initialCachedSettings).length) {
+                applyLoginBranding(initialCachedSettings);
+            }
+            loadLoginBranding();
 
             // Restore settings kantor dari cache
             const cachedOffice = localStorage.getItem('presensi_office_v3');
@@ -2881,6 +2890,97 @@
             if (settings.kop_kota !== undefined && settings.kop_kota !== null && settings.kop_kota !== '') kotaEl.value = settings.kop_kota;
             if (settings.kop_kontak !== undefined && settings.kop_kontak !== null && settings.kop_kontak !== '') kontakEl.value = settings.kop_kontak;
             if (settings.kop_logo_url !== undefined && settings.kop_logo_url !== null && settings.kop_logo_url !== '') logoEl.value = settings.kop_logo_url;
+            applyLoginBranding(settings);
+        }
+
+        function applyLoginBranding(branding) {
+            if (!branding) return;
+
+            const titleEl = document.getElementById('loginTitle');
+            const unitEl = document.getElementById('loginUnit');
+            const addressEl = document.getElementById('loginAddress');
+            const logoWrap = document.getElementById('loginLogoWrap');
+            const logoImg = document.getElementById('loginLogoImg');
+            const logoIcon = document.getElementById('loginLogoIcon');
+
+            const instansi = String(branding.kop_nama_instansi || '').trim();
+            const unit = String(branding.kop_nama_unit || '').trim();
+            const alamat = String(branding.kop_alamat || '').trim();
+            const kota = String(branding.kop_kota || '').trim();
+            const logoSrc = String(branding.kop_logo_data_url || branding.kop_logo_url || '').trim();
+
+            if (titleEl) {
+                titleEl.innerText = instansi || 'Presensi Pegawai';
+            }
+            if (instansi) {
+                document.title = instansi;
+            }
+
+            if (unitEl) {
+                if (unit) {
+                    unitEl.innerText = unit;
+                    unitEl.classList.remove('hidden');
+                } else {
+                    unitEl.innerText = '';
+                    unitEl.classList.add('hidden');
+                }
+            }
+
+            if (addressEl) {
+                const locLine = [alamat, kota].filter(Boolean).join(' • ');
+                if (locLine) {
+                    addressEl.innerText = locLine;
+                    addressEl.classList.remove('hidden');
+                } else {
+                    addressEl.innerText = '';
+                    addressEl.classList.add('hidden');
+                }
+            }
+
+            if (logoImg && logoIcon && logoWrap) {
+                if (logoSrc) {
+                    logoImg.onerror = function () {
+                        logoImg.classList.add('hidden');
+                        logoIcon.classList.remove('hidden');
+                        logoWrap.classList.add('bg-indigo-600');
+                        logoWrap.classList.remove('bg-white', 'border', 'border-gray-100');
+                    };
+                    logoImg.onload = function () {
+                        logoImg.classList.remove('hidden');
+                        logoIcon.classList.add('hidden');
+                        logoWrap.classList.remove('bg-indigo-600');
+                        logoWrap.classList.add('bg-white', 'border', 'border-gray-100');
+                    };
+                    logoImg.src = logoSrc;
+                } else {
+                    logoImg.classList.add('hidden');
+                    logoIcon.classList.remove('hidden');
+                    logoWrap.classList.add('bg-indigo-600');
+                    logoWrap.classList.remove('bg-white', 'border', 'border-gray-100');
+                }
+            }
+        }
+
+        function loadLoginBranding() {
+            try {
+                google.script.run
+                    .withSuccessHandler(function (res) {
+                        if (!res || !res.success) return;
+                        applyLoginBranding(res);
+                        var cachedBefore = getCachedSettings();
+                        setCachedSettings(Object.assign({}, cachedBefore, {
+                            kop_nama_instansi: res.kop_nama_instansi || '',
+                            kop_nama_unit: res.kop_nama_unit || '',
+                            kop_alamat: res.kop_alamat || '',
+                            kop_kota: res.kop_kota || '',
+                            kop_kontak: res.kop_kontak || '',
+                            kop_logo_url: res.kop_logo_url || '',
+                            kop_logo_data_url: res.kop_logo_data_url || ''
+                        }));
+                    })
+                    .withFailureHandler(function () { })
+                    .getLoginBranding();
+            } catch (e) { }
         }
 
         function saveLetterheadSettings() {
@@ -2905,14 +3005,17 @@
                     .withSuccessHandler(function (res) {
                         if (res && res.success) {
                             var cachedBeforeSave = getCachedSettings();
-                            setCachedSettings(Object.assign({}, cachedBeforeSave, {
+                            var updatedLetterhead = Object.assign({}, cachedBeforeSave, {
                                 kop_nama_instansi: finalPayload.namaInstansi,
                                 kop_nama_unit: finalPayload.namaUnit,
                                 kop_alamat: finalPayload.alamat,
                                 kop_kota: finalPayload.kota,
                                 kop_kontak: finalPayload.kontak,
-                                kop_logo_url: (res.logoUrl !== undefined && res.logoUrl !== null) ? res.logoUrl : finalPayload.logoUrl
-                            }));
+                                kop_logo_url: (res.logoUrl !== undefined && res.logoUrl !== null) ? res.logoUrl : finalPayload.logoUrl,
+                                kop_logo_data_url: (res.logoDataUrl !== undefined && res.logoDataUrl !== null) ? res.logoDataUrl : ''
+                            });
+                            setCachedSettings(updatedLetterhead);
+                            applyLoginBranding(updatedLetterhead);
                             if (logoFileInput) logoFileInput.value = '';
                             showToast(res.message);
                             refreshData();
